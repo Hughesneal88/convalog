@@ -2,12 +2,16 @@
 
 pub mod color;
 pub mod error;
+pub mod lut;
+pub mod lut_parser;
 pub mod metadata;
 pub mod ocio;
 pub mod probe;
 
 pub use color::{AcesVersion, ColorConfig, CurveParams};
 pub use error::{LogConvertError, Result};
+pub use lut::{Lut1D, Lut3D, LutLayer, BlendMode, GradeParams, bake_luts};
+pub use lut_parser::{parse_cube, parse_cube_1d, parse_3dl, parse_look, to_cube, to_3dl};
 pub use metadata::{
     ColorPrimaries, LogFormat, MatrixCoefficients, TransferCharacteristic, VideoMetadata,
 };

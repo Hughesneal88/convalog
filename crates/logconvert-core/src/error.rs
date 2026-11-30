@@ -21,6 +21,9 @@ pub enum LogConvertError {
 
     #[error("Unsupported codec: {0}")]
     UnsupportedCodec(String),
+
+    #[error("LUT error: {0}")]
+    Lut(String),
 }
 
 pub type Result<T> = std::result::Result<T, LogConvertError>;
