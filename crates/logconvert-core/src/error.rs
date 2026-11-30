@@ -24,6 +24,9 @@ pub enum LogConvertError {
 
     #[error("LUT error: {0}")]
     Lut(String),
+
+    #[error("Pipeline error: {0}")]
+    Pipeline(String),
 }
 
 pub type Result<T> = std::result::Result<T, LogConvertError>;
