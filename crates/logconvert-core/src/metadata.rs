@@ -174,6 +174,8 @@ impl From<i32> for MatrixCoefficients {
 /// Detected log format
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LogFormat {
+    /// Rec.709 standard dynamic range
+    Rec709,
     /// Sony S-Log3
     SLog3,
     /// Sony S-Log2
@@ -184,8 +186,8 @@ pub enum LogFormat {
     CLog3,
     /// Canon Log 2
     CLog2,
-    /// Canon Log
-    CLog,
+    /// Canon Log (original)
+    CanonLog,
     /// Panasonic V-Log
     VLog,
     /// Panasonic V-Log L (legacy)
@@ -214,6 +216,99 @@ pub enum LogFormat {
     Linear,
     /// Generic/unknown log curve
     Unknown,
+}
+
+impl LogFormat {
+    /// Convert log-encoded value to linear light
+    pub fn to_linear_curve(&self, log_value: f32) -> f32 {
+        match self {
+            LogFormat::Rec709 => crate::color::rec709_to_linear(log_value),
+            LogFormat::LogC3 => crate::color::logc3_to_linear(log_value),
+            LogFormat::LogC4 => crate::color::logc4_to_linear(log_value),
+            LogFormat::SLog2 => crate::color::slog2_to_linear(log_value),
+            LogFormat::SLog3 => crate::color::slog3_to_linear(log_value),
+            LogFormat::VLog => crate::color::vlog_to_linear(log_value),
+            LogFormat::VLogL => crate::color::vlogl_to_linear(log_value),
+            LogFormat::CanonLog => crate::color::canonlog_to_linear(log_value),
+            LogFormat::CLog2 => crate::color::clog2_to_linear(log_value),
+            LogFormat::CLog3 => crate::color::clog3_to_linear(log_value),
+            LogFormat::RedLog3G10 => crate::color::redlog3g10_to_linear(log_value),
+            LogFormat::AppleLog => crate::color::applelog_to_linear(log_value),
+            LogFormat::Linear => log_value,
+            LogFormat::ArriLogC => crate::color::logc3_to_linear(log_value), // Alias to LogC3
+            LogFormat::RedLogFilm => crate::color::redlog3g10_to_linear(log_value), // Approximate
+            LogFormat::NLog => crate::color::vlog_to_linear(log_value), // Approximate
+            LogFormat::FLog => crate::color::vlog_to_linear(log_value), // Approximate
+            LogFormat::FLogL => crate::color::vlogl_to_linear(log_value), // Approximate
+            LogFormat::BmdFilm => crate::color::logc3_to_linear(log_value), // Approximate
+            LogFormat::SLog => crate::color::slog2_to_linear(log_value), // Approximate to S-Log2
+            LogFormat::Unknown => log_value, // Identity for unknown
+        }
+    }
+
+    /// Convert linear light value to log-encoded
+    pub fn from_linear_curve(&self, linear_value: f32) -> f32 {
+        match self {
+            LogFormat::Rec709 => crate::color::linear_to_rec709(linear_value),
+            LogFormat::LogC3 => crate::color::linear_to_logc3(linear_value),
+            LogFormat::LogC4 => crate::color::linear_to_logc4(linear_value),
+            LogFormat::SLog2 => crate::color::linear_to_slog2(linear_value),
+            LogFormat::SLog3 => crate::color::linear_to_slog3(linear_value),
+            LogFormat::VLog => crate::color::linear_to_vlog(linear_value),
+            LogFormat::VLogL => crate::color::linear_to_vlogl(linear_value),
+            LogFormat::CanonLog => crate::color::linear_to_canonlog(linear_value),
+            LogFormat::CLog2 => crate::color::linear_to_clog2(linear_value),
+            LogFormat::CLog3 => crate::color::linear_to_clog3(linear_value),
+            LogFormat::RedLog3G10 => crate::color::linear_to_redlog3g10(linear_value),
+            LogFormat::AppleLog => crate::color::linear_to_applelog(linear_value),
+            LogFormat::Linear => linear_value,
+            LogFormat::ArriLogC => crate::color::linear_to_logc3(linear_value),
+            LogFormat::RedLogFilm => crate::color::linear_to_redlog3g10(linear_value),
+            LogFormat::NLog => crate::color::linear_to_vlog(linear_value),
+            LogFormat::FLog => crate::color::linear_to_vlog(linear_value),
+            LogFormat::FLogL => crate::color::linear_to_vlogl(linear_value),
+            LogFormat::BmdFilm => crate::color::linear_to_logc3(linear_value),
+            LogFormat::SLog => crate::color::linear_to_slog2(linear_value),
+            LogFormat::Unknown => linear_value,
+        }
+    }
+
+    /// Get the 3x3 matrix to convert from this log format's primary colors to linear
+    pub fn to_linear_matrix(&self) -> [[f32; 3]; 3] {
+        match self {
+            LogFormat::Rec709 => crate::color::REC709_TO_LINEAR,
+            LogFormat::LogC3 => crate::color::LOGC3_TO_LINEAR,
+            LogFormat::LogC4 => crate::color::LOGC4_TO_LINEAR,
+            LogFormat::SLog2 => crate::color::SLOG2_TO_LINEAR,
+            LogFormat::SLog3 => crate::color::SLOG3_TO_LINEAR,
+            LogFormat::VLog => crate::color::VLOG_TO_LINEAR,
+            LogFormat::VLogL => crate::color::VLOGL_TO_LINEAR,
+            LogFormat::CanonLog => crate::color::CANONLOG_TO_LINEAR,
+            LogFormat::CLog2 => crate::color::CLOG2_TO_LINEAR,
+            LogFormat::CLog3 => crate::color::CLOG3_TO_LINEAR,
+            LogFormat::RedLog3G10 => crate::color::REDLOG3G10_TO_LINEAR,
+            LogFormat::AppleLog => crate::color::APPLELOG_TO_LINEAR,
+            LogFormat::Linear => crate::color::IDENTITY_MATRIX,
+            LogFormat::ArriLogC => crate::color::LOGC3_TO_LINEAR,
+            LogFormat::RedLogFilm => crate::color::REDLOG3G10_TO_LINEAR,
+            LogFormat::NLog => crate::color::VLOG_TO_LINEAR,
+            LogFormat::FLog => crate::color::VLOG_TO_LINEAR,
+            LogFormat::FLogL => crate::color::VLOGL_TO_LINEAR,
+            LogFormat::BmdFilm => crate::color::LOGC3_TO_LINEAR,
+            LogFormat::SLog => crate::color::SLOG2_TO_LINEAR,
+            LogFormat::Unknown => crate::color::IDENTITY_MATRIX,
+        }
+    }
+
+    /// Get AP0 (ACES2065-1) to AP1 (ACEScg) matrix
+    pub fn matrix_ap0_to_ap1(&self) -> [[f32; 3]; 3] {
+        crate::color::AP0_TO_AP1
+    }
+
+    /// Get AP1 (ACEScg) to AP0 (ACES2065-1) matrix
+    pub fn matrix_ap1_to_ap0(&self) -> [[f32; 3]; 3] {
+        crate::color::AP1_TO_AP0
+    }
 }
 
 /// Video metadata extracted from a video file
