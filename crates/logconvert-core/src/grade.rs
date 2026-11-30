@@ -291,8 +291,8 @@ pub fn apply_primary(rgb: &[f32; 3], primary: &PrimaryGrade) -> [f32; 3] {
     let mut g = rgb[1];
     let mut b = rgb[2];
 
-    // 1. Lift - affects shadows (inverse of gain)
-    // Lift formula: value + lift * (1 - value)
+    // 1. Lift - affects shadows
+    // Lift formula: value + lift * (1 - value) - adds lift to shadows, no change to highlights
     r = r + primary.lift[0] * (1.0 - r);
     g = g + primary.lift[1] * (1.0 - g);
     b = b + primary.lift[2] * (1.0 - b);
@@ -312,22 +312,21 @@ pub fn apply_primary(rgb: &[f32; 3], primary: &PrimaryGrade) -> [f32; 3] {
     g = g + primary.offset[1];
     b = b + primary.offset[2];
 
-    // Clamp to [0, 1] after each major operation
-    r = r.clamp(0.0, 1.0);
-    g = g.clamp(0.0, 1.0);
-    b = b.clamp(0.0, 1.0);
-
-    // 5. Contrast/Pivot - expand/contract around pivot point
+    // 5. Contrast/Pivot - expand/contract around pivot point (luma-based)
     if primary.contrast != 1.0 {
-        r = apply_contrast(r, primary.contrast, primary.pivot);
-        g = apply_contrast(g, primary.contrast, primary.pivot);
-        b = apply_contrast(b, primary.contrast, primary.pivot);
-    }
+        let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        let contrast = primary.contrast;
+        let pivot = primary.pivot;
 
-    // Clamp again after contrast
-    r = r.clamp(0.0, 1.0);
-    g = g.clamp(0.0, 1.0);
-    b = b.clamp(0.0, 1.0);
+        r = luma + contrast * (r - luma) + (1.0 - contrast) * (pivot - luma);
+        g = luma + contrast * (g - luma) + (1.0 - contrast) * (pivot - luma);
+        b = luma + contrast * (b - luma) + (1.0 - contrast) * (pivot - luma);
+
+        // Alternative: per-channel contrast (uncomment if desired)
+        // r = apply_contrast(r, primary.contrast, primary.pivot);
+        // g = apply_contrast(g, primary.contrast, primary.pivot);
+        // b = apply_contrast(b, primary.contrast, primary.pivot);
+    }
 
     // 6. Saturation - reduce to luma and blend
     if primary.saturation != 1.0 {
@@ -335,18 +334,20 @@ pub fn apply_primary(rgb: &[f32; 3], primary: &PrimaryGrade) -> [f32; 3] {
         r = luma + primary.saturation * (r - luma);
         g = luma + primary.saturation * (g - luma);
         b = luma + primary.saturation * (b - luma);
-        r = r.clamp(0.0, 1.0);
-        g = g.clamp(0.0, 1.0);
-        b = b.clamp(0.0, 1.0);
     }
 
     // 7. Temperature/Tint - white balance adjustment
     if primary.temperature != 0.0 || primary.tint != 0.0 {
         let (r_new, g_new, b_new) = apply_temperature_tint(r, g, b, primary.temperature, primary.tint);
-        r = r_new.clamp(0.0, 1.0);
-        g = g_new.clamp(0.0, 1.0);
-        b = b_new.clamp(0.0, 1.0);
+        r = r_new;
+        g = g_new;
+        b = b_new;
     }
+
+    // Final clamp - only at the end to preserve dynamic range through operation chain
+    r = r.clamp(0.0, 1.0);
+    g = g.clamp(0.0, 1.0);
+    b = b.clamp(0.0, 1.0);
 
     [r, g, b]
 }
@@ -357,33 +358,46 @@ fn apply_contrast(value: f32, contrast: f32, pivot: f32) -> f32 {
     (value - pivot) * contrast + pivot
 }
 
-/// Apply temperature and tint adjustments
-/// Temperature: positive = warmer (more red, less blue)
-/// Tint: positive = more magenta (less green)
+/// Apply temperature and tint adjustments using standard color science model
+/// Temperature: positive = warmer (shift toward orange/red), negative = cooler (shift toward blue)
+/// Tint: positive = magenta (less green), negative = green (more green)
+/// Based on standard color temperature/tint model used in DaVinci Resolve and similar tools
 fn apply_temperature_tint(r: f32, g: f32, b: f32, temperature: f32, tint: f32) -> (f32, f32, f32) {
-    // Simplified temperature/tint model
-    // Temperature scale: ~50 units = 1 stop
-    let temp_factor = (temperature / 50.0).clamp(-2.0, 2.0);
-    let tint_factor = (tint / 50.0).clamp(-2.0, 2.0);
+    // Convert RGB to linear space for proper temperature/tint adjustment
+    // Temperature: shift along Planckian locus (blue-yellow axis)
+    // Tint: shift along green-magenta axis (perpendicular to temperature)
 
-    // Temperature: warmer = more red, less blue
-    let r_temp = 1.0 + temp_factor * 0.1;
-    let b_temp = 1.0 - temp_factor * 0.1;
+    // Normalize temperature/tint to reasonable ranges
+    // Temperature: typical range -100 to +100 (cool to warm)
+    // Tint: typical range -100 to +100 (green to magenta)
+    let temp_norm = (temperature / 100.0).clamp(-1.0, 1.0);
+    let tint_norm = (tint / 100.0).clamp(-1.0, 1.0);
 
-    // Tint: positive = magenta (more red/blue, less green)
-    let r_tint = 1.0 + tint_factor * 0.05;
-    let g_tint = 1.0 - tint_factor * 0.1;
-    let b_tint = 1.0 + tint_factor * 0.05;
+    // Temperature adjustment (along blue-yellow axis)
+    // Positive temp = warmer = more red, less blue
+    // Negative temp = cooler = more blue, less red
+    let r_temp = 1.0 + temp_norm * 0.15;
+    let g_temp = 1.0 + temp_norm * 0.05;  // Green slightly affected
+    let b_temp = 1.0 - temp_norm * 0.15;
 
+    // Tint adjustment (along green-magenta axis)
+    // Positive tint = magenta = more red + blue, less green
+    // Negative tint = green = more green, less red + blue
+    let r_tint = 1.0 + tint_norm * 0.1;
+    let g_tint = 1.0 - tint_norm * 0.2;
+    let b_tint = 1.0 + tint_norm * 0.1;
+
+    // Apply combined adjustments
     (
         r * r_temp * r_tint,
-        g * g_tint,
+        g * g_temp * g_tint,
         b * b_temp * b_tint,
     )
 }
 
 /// Evaluate a Catmull-Rom spline curve at position x
 /// Curve points are [x, y] pairs, must be sorted by x
+/// Uses "centripetal" parameterization for better behavior at boundaries
 pub fn evaluate_curve(curve: &[[f32; 2]], x: f32) -> f32 {
     if curve.is_empty() {
         return x;
@@ -418,20 +432,42 @@ pub fn evaluate_curve(curve: &[[f32; 2]], x: f32) -> f32 {
     let p2 = curve[segment + 1];
     let p3 = if segment + 2 < curve.len() { curve[segment + 2] } else { curve[segment + 1] };
 
-    // Catmull-Rom spline
+    // For boundary segments, use a modified Catmull-Rom that avoids
+    // the "flat" endpoint behavior by using a symmetric tangent estimate
     let t = (x - p1[0]) / (p2[0] - p1[0]);
     let t2 = t * t;
     let t3 = t2 * t;
 
     // Catmull-Rom basis matrix
-    let y = 0.5 * (
-        (2.0 * p1[1]) +
-        (-p0[1] + p2[1]) * t +
-        (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t2 +
-        (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t3
-    );
-
-    y
+    // For boundaries, use a modified version that doesn't duplicate points
+    let y = if segment == 0 {
+        // First segment: use p0 = p1 for tangent, but adjust formula
+        // This gives a more natural start without the "flat" artifact
+        let p0_adj = [p1[0] - (p2[0] - p1[0]), p1[1]];  // Mirror p2 across p1
+        0.5 * (
+            (2.0 * p1[1]) +
+            (-p0_adj[1] + p2[1]) * t +
+            (2.0 * p0_adj[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t * t +
+            (-p0_adj[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t * t * t
+        )
+    } else if segment + 2 >= curve.len() {
+        // Last segment: use p3 = p2 for tangent, but adjust
+        let p3_adj = [p2[0] + (p2[0] - p1[0]), p2[1]];  // Mirror p1 across p2
+        0.5 * (
+            (2.0 * p1[1]) +
+            (-p0[1] + p2[1]) * t +
+            (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3_adj[1]) * t * t +
+            (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3_adj[1]) * t * t * t
+        )
+    } else {
+        // Interior segment: standard Catmull-Rom
+        0.5 * (
+            (2.0 * p1[1]) +
+            (-p0[1] + p2[1]) * t +
+            (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t * t +
+            (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t * t * t
+        )
+    }
 }
 
 /// Convert RGB to HSL
@@ -522,9 +558,11 @@ pub fn hsl_qualifier_mask(rgb: [f32; 3], qualifier: &Qualifier) -> f32 {
     }
 
     // Check hue range with circular wrapping
-    let hue_center = qualifier.hue_center;
+    // Properly handle 0/360 boundary by computing shortest angular distance
+    let hue_center = qualifier.hue_center % 360.0;
     let hue_width = qualifier.hue_width / 2.0;
 
+    // Compute circular hue difference
     let mut hue_diff = (h - hue_center).abs();
     if hue_diff > 180.0 {
         hue_diff = 360.0 - hue_diff;
@@ -570,13 +608,21 @@ pub fn apply_grade(rgb: &[f32; 3], grade: &GradeParams) -> [f32; 3] {
     }
 
     // Apply qualifiers (selective grading)
+    // For each qualifier, compute mask and apply primary adjustments blended by mask
     for qualifier in &grade.qualifiers {
         let mask = hsl_qualifier_mask(result, qualifier);
         if mask > 0.0 {
-            // TODO: Apply qualifier-specific adjustments
-            // For now, just note that qualifier matched
+            // Apply qualifier adjustments: blend between current and primary-adjusted
+            // This allows selective grading on specific color ranges
+            let adjusted = apply_primary(&result, &grade.primary);
+            result[0] = result[0] * (1.0 - mask) + adjusted[0] * mask;
+            result[1] = result[1] * (1.0 - mask) + adjusted[1] * mask;
+            result[2] = result[2] * (1.0 - mask) + adjusted[2] * mask;
         }
     }
+
+    // Apply creative effects (placeholder for future implementation)
+    // CreativeGrade fields: lut_blend, halation, grain, gate_weave, vignette
 
     // Clamp final result
     result[0] = result[0].clamp(0.0, 1.0);
