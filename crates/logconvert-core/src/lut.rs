@@ -1,5 +1,6 @@
 //! 3D and 1D LUT (Look-Up Table) structures and interpolation
 
+use crate::error::{LogConvertError, Result};
 use serde::{Deserialize, Serialize};
 use std::ops::Index;
 
@@ -21,6 +22,10 @@ impl Lut3D {
     /// Create a new 3D LUT
     pub fn new(size: u32, data: Vec<[f32; 3]>, domain_min: [f32; 3], domain_max: [f32; 3]) -> Self {
         assert_eq!(data.len(), (size * size * size) as usize, "Data size must match size^3");
+        // Validate domain: min < max for each component
+        for i in 0..3 {
+            assert!(domain_min[i] < domain_max[i], "domain_min[{}] must be < domain_max[{}]", i, i);
+        }
         Self { size, data, domain_min, domain_max }
     }
 
@@ -121,6 +126,7 @@ impl Lut3D {
     }
 
     /// Tetrahedral interpolation (higher quality, no banding)
+    /// Uses standard 6-tetrahedron decomposition of the cube based on ordering of xd, yd, zd
     pub fn interpolate_tetrahedral(&self, rgb: [f32; 3]) -> [f32; 3] {
         let norm = self.normalize(rgb);
 
@@ -156,29 +162,57 @@ impl Lut3D {
         let c011 = self.get(x0, y1, z1);
         let c111 = self.get(x1, y1, z1);
 
-        // Tetrahedral interpolation
-        // Determine which tetrahedron we're in based on the largest component
-        let result = if xd >= yd && xd >= zd {
-            // X is largest - tetrahedron: 000, 100, 110, 111
-            let c0 = c000;
-            let c1 = lerp3(c000, c100, xd);
-            let c2 = lerp3(c100, c110, yd);
-            let c3 = lerp3(c110, c111, zd);
-            lerp3(lerp3(c0, c1, xd), lerp3(c2, c3, (yd + zd) / 2.0), (yd + zd) / 2.0)
-        } else if yd >= xd && yd >= zd {
-            // Y is largest - tetrahedron: 000, 010, 110, 111
-            let c0 = c000;
-            let c1 = lerp3(c000, c010, yd);
-            let c2 = lerp3(c010, c110, xd);
-            let c3 = lerp3(c110, c111, zd);
-            lerp3(lerp3(c0, c1, yd), lerp3(c2, c3, (xd + zd) / 2.0), (xd + zd) / 2.0)
+        // Standard 6-tetrahedron interpolation
+        // The cube is divided into 6 tetrahedra based on the ordering of xd, yd, zd
+        // There are 6 possible orderings (3! = 6)
+        let result = if xd >= yd && yd >= zd {
+            // Order: xd >= yd >= zd
+            // Tetrahedron: 000, 100, 110, 111
+            let t0 = c000;
+            let t1 = lerp3(c000, c100, xd);
+            let t2 = lerp3(c100, c110, yd);
+            let t3 = lerp3(c110, c111, zd);
+            lerp3(lerp3(t0, t1, xd), lerp3(t2, t3, yd), zd)
+        } else if xd >= zd && zd >= yd {
+            // Order: xd >= zd >= yd
+            // Tetrahedron: 000, 100, 101, 111
+            let t0 = c000;
+            let t1 = lerp3(c000, c100, xd);
+            let t2 = lerp3(c100, c101, zd);
+            let t3 = lerp3(c101, c111, yd);
+            lerp3(lerp3(t0, t1, xd), lerp3(t2, t3, zd), yd)
+        } else if yd >= xd && xd >= zd {
+            // Order: yd >= xd >= zd
+            // Tetrahedron: 000, 010, 110, 111
+            let t0 = c000;
+            let t1 = lerp3(c000, c010, yd);
+            let t2 = lerp3(c010, c110, xd);
+            let t3 = lerp3(c110, c111, zd);
+            lerp3(lerp3(t0, t1, yd), lerp3(t2, t3, xd), zd)
+        } else if yd >= zd && zd >= xd {
+            // Order: yd >= zd >= xd
+            // Tetrahedron: 000, 010, 011, 111
+            let t0 = c000;
+            let t1 = lerp3(c000, c010, yd);
+            let t2 = lerp3(c010, c011, zd);
+            let t3 = lerp3(c011, c111, xd);
+            lerp3(lerp3(t0, t1, yd), lerp3(t2, t3, zd), xd)
+        } else if zd >= xd && xd >= yd {
+            // Order: zd >= xd >= yd
+            // Tetrahedron: 000, 001, 101, 111
+            let t0 = c000;
+            let t1 = lerp3(c000, c001, zd);
+            let t2 = lerp3(c001, c101, xd);
+            let t3 = lerp3(c101, c111, yd);
+            lerp3(lerp3(t0, t1, zd), lerp3(t2, t3, xd), yd)
         } else {
-            // Z is largest - tetrahedron: 000, 001, 011, 111
-            let c0 = c000;
-            let c1 = lerp3(c000, c001, zd);
-            let c2 = lerp3(c001, c011, yd);
-            let c3 = lerp3(c011, c111, xd);
-            lerp3(lerp3(c0, c1, zd), lerp3(c2, c3, (xd + yd) / 2.0), (xd + yd) / 2.0)
+            // Order: zd >= yd >= xd
+            // Tetrahedron: 000, 001, 011, 111
+            let t0 = c000;
+            let t1 = lerp3(c000, c001, zd);
+            let t2 = lerp3(c001, c011, yd);
+            let t3 = lerp3(c011, c111, xd);
+            lerp3(lerp3(t0, t1, zd), lerp3(t2, t3, yd), xd)
         };
 
         self.denormalize(result)
@@ -368,9 +402,9 @@ impl Default for GradeParams {
 }
 
 /// Bake multiple LUTs and grade parameters into a single LUT
-pub fn bake_luts(base: &Lut3D, grade: &GradeParams, overlays: &[LutLayer]) -> Lut3D {
-    // For now, just return base - full implementation in Task 5
-    base.clone()
+/// Full implementation planned for Task 5
+pub fn bake_luts(_base: &Lut3D, _grade: &GradeParams, _overlays: &[LutLayer]) -> Result<Lut3D> {
+    Err(LogConvertError::Lut("bake_luts not yet implemented - planned for Task 5".to_string()))
 }
 
 // Helper functions

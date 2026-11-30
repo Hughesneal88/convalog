@@ -1,7 +1,8 @@
 //! Tests for 3D LUT parsing and interpolation
 
-use logconvert_core::lut::{Lut3D, Lut1D};
+use logconvert_core::lut::{Lut3D, Lut1D, bake_luts, GradeParams};
 use logconvert_core::lut_parser::{parse_cube, parse_3dl};
+use logconvert_core::error::LogConvertError;
 
 #[test]
 fn test_parse_cube_and_interpolate() {
@@ -110,10 +111,42 @@ fn test_lut3d_size_variations() {
 
 #[test]
 fn test_parse_3dl_basic() {
-    // Create a minimal .3dl file content for testing
+    // Test with a valid 5x5x5 identity LUT (125 values - manageable for inline test)
+    let size = 5;
+    let mut content = format!("3dlut\n{}\n", size);
+    for z in 0..size {
+        for y in 0..size {
+            for x in 0..size {
+                let r = x as f32 / (size - 1) as f32;
+                let g = y as f32 / (size - 1) as f32;
+                let b = z as f32 / (size - 1) as f32;
+                content.push_str(&format!("{:.6} {:.6} {:.6}\n", r, g, b));
+            }
+        }
+    }
+
+    let lut = parse_3dl(content.as_bytes()).unwrap();
+    assert_eq!(lut.size, size);
+
+    // Test identity interpolation
+    let out = lut.interpolate([0.5, 0.5, 0.5]);
+    assert!((out[0] - 0.5).abs() < 0.01);
+    assert!((out[1] - 0.5).abs() < 0.01);
+    assert!((out[2] - 0.5).abs() < 0.01);
+}
+
+#[test]
+fn test_parse_3dl_invalid_data_size() {
+    // Test that parser rejects invalid data size
     let lut3dl_content = b"3dlut\n17\n0.0 0.0 0.0\n1.0 1.0 1.0\n";
-    let lut = parse_3dl(lut3dl_content).unwrap();
-    assert_eq!(lut.size, 17);
+    let result = parse_3dl(lut3dl_content);
+    assert!(result.is_err());
+    match result {
+        Err(LogConvertError::Lut(msg)) => {
+            assert!(msg.contains("data size mismatch"));
+        }
+        _ => panic!("Expected Lut error"),
+    }
 }
 
 #[test]
@@ -126,4 +159,21 @@ fn test_lut3d_clamping() {
 
     let out = lut.interpolate([1.5, 0.5, 0.5]);
     assert!((out[0] - 1.0).abs() < 0.001);
+}
+
+#[test]
+fn test_bake_luts_not_implemented() {
+    // bake_luts should return an error until fully implemented
+    let base = Lut3D::identity(17);
+    let grade = GradeParams::default();
+    let overlays = vec![];
+
+    let result = bake_luts(&base, &grade, &overlays);
+    assert!(result.is_err());
+    match result {
+        Err(LogConvertError::Lut(msg)) => {
+            assert!(msg.contains("not yet implemented"));
+        }
+        _ => panic!("Expected Lut error"),
+    }
 }
