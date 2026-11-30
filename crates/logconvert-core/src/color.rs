@@ -89,19 +89,13 @@ pub const REC709_TO_LINEAR: [[f32; 3]; 3] = [
     [0.0193, 0.1192, 0.9505],
 ];
 
-/// ARRI LogC3 to linear (AP0 primaries - same as ACES)
-pub const LOGC3_TO_LINEAR: [[f32; 3]; 3] = [
-    [0.9525, 0.0, 0.0000],
-    [0.0000, 1.0, 0.0000],
-    [0.0000, 0.0, 1.2200],
-];
+/// ARRI LogC3 to linear (AP0 primaries - same as ACES2065-1)
+/// ARRI LogC3 uses ACES AP0 primaries, so the matrix to linear is identity
+pub const LOGC3_TO_LINEAR: [[f32; 3]; 3] = IDENTITY_MATRIX;
 
-/// ARRI LogC4 to linear
-pub const LOGC4_TO_LINEAR: [[f32; 3]; 3] = [
-    [0.9525, 0.0, 0.0000],
-    [0.0000, 1.0, 0.0000],
-    [0.0000, 0.0, 1.2200],
-];
+/// ARRI LogC4 to linear (AP0 primaries - same as ACES2065-1)
+/// ARRI LogC4 also uses ACES AP0 primaries
+pub const LOGC4_TO_LINEAR: [[f32; 3]; 3] = IDENTITY_MATRIX;
 
 /// Sony S-Log2 to linear (S-Gamut primaries)
 pub const SLOG2_TO_LINEAR: [[f32; 3]; 3] = [
@@ -160,11 +154,12 @@ pub const REDLOG3G10_TO_LINEAR: [[f32; 3]; 3] = [
     [0.020, 0.035, 0.945],
 ];
 
-/// Apple ProRes Log (Apple Log) to linear
+/// Apple ProRes Log (Apple Log) to linear (BT.2020 primaries)
+/// Apple Log uses BT.2020 primaries (wide gamut)
 pub const APPLELOG_TO_LINEAR: [[f32; 3]; 3] = [
-    [0.4124, 0.3576, 0.1805],
-    [0.2126, 0.7152, 0.0722],
-    [0.0193, 0.1192, 0.9505],
+    [0.6370, 0.2740, 0.0890],
+    [0.2126, 0.6780, 0.1094],
+    [0.0000, 0.0412, 0.9588],
 ];
 
 /// AP0 (ACES2065-1) to AP1 (ACEScg) matrix
