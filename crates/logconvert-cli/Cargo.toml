@@ -1,0 +1,24 @@
+[package]
+name = "logconvert-cli"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Command-line interface for LogConvert"
+
+[[bin]]
+name = "logconvert"
+path = "src/main.rs"
+
+[dependencies]
+logconvert-core = { path = "../logconvert-core" }
+clap = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3.0"
+assert_cmd = "2.0"
+predicates = "3.0"
