@@ -188,7 +188,13 @@ pub enum LogFormat {
     CLog,
     /// Panasonic V-Log
     VLog,
-    /// ARRI LogC (all versions)
+    /// Panasonic V-Log L (legacy)
+    VLogL,
+    /// ARRI LogC3
+    LogC3,
+    /// ARRI LogC4
+    LogC4,
+    /// ARRI LogC (all versions - alias for LogC3)
     ArriLogC,
     /// RED Log3G10
     RedLog3G10,
@@ -198,8 +204,14 @@ pub enum LogFormat {
     NLog,
     /// Fuji F-Log / F-Log2
     FLog,
+    /// Fuji F-Log L (legacy)
+    FLogL,
     /// Blackmagic Design Film (Gen 1-5)
     BmdFilm,
+    /// Apple ProRes Log (Apple Log)
+    AppleLog,
+    /// Linear (no log curve)
+    Linear,
     /// Generic/unknown log curve
     Unknown,
 }
