@@ -3,13 +3,12 @@ resolver = "2"
 members = [
     "crates/logconvert-core",
     "crates/logconvert-cli",
-    "crates/logconvert-desktop",
 ]
-exclude = ["crates/logconvert-desktop/app"]  # Tauri app handled separately
+# crates/logconvert-desktop is a Tauri app handled separately
 
 [workspace.dependencies]
-ffmpeg-next = "0.8"
-ocio = "0.2"
+ffmpeg-next = "8"
+ocio = "0.3"
 wgpu = "0.19"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
