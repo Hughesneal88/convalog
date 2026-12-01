@@ -423,6 +423,7 @@ fn create_encoder(octx: &mut Output, pipeline: &ConversionPipeline, input_metada
         parse_input_frame_rate(input_metadata)?,
         bit_depth,
         codec.ffmpeg_name(),
+        Some(pipeline.output.profile.as_str()),
     );
     encoder.set_bit_rate(bitrate);
 
@@ -448,11 +449,10 @@ fn create_encoder(octx: &mut Output, pipeline: &ConversionPipeline, input_metada
 
 /// Parse input frame rate from metadata
 fn parse_input_frame_rate(input_metadata: &VideoMetadata) -> Result<(i32, i32)> {
-    // Try to parse frame rate from metadata
-    // For now, use a default but in a full implementation this would parse
-    // the actual frame rate from the input file metadata
-    // For now, return a default of 24fps (24/1)
-    Ok((1, 24))
+    // Use the frame_rate from VideoMetadata (Rational type)
+    // Rational has numerator and denominator
+    let fps = input_metadata.frame_rate;
+    Ok((fps.0, fps.1))
 }
 
 /// Apply color tags to encoder

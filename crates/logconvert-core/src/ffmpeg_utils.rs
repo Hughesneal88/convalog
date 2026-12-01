@@ -162,8 +162,8 @@ pub fn set_dnxhr_options(priv_data: &mut ffmpeg_next::Dictionary, profile: &str)
     Ok(())
 }
 
-/// Calculate optimal bitrate for resolution and frame rate
-pub fn calculate_bitrate(width: u32, height: u32, fps: Rational, bit_depth: u8, codec: &str) -> u64 {
+/// Calculate optimal bitrate for resolution, frame rate, and codec profile
+pub fn calculate_bitrate(width: u32, height: u32, fps: Rational, bit_depth: u8, codec: &str, profile: Option<&str>) -> u64 {
     let pixels = (width * height) as f64;
     let fps_val = fps.0 as f64 / fps.1 as f64;
     let bit_depth_factor = (bit_depth as f64) / 8.0;
@@ -171,8 +171,9 @@ pub fn calculate_bitrate(width: u32, height: u32, fps: Rational, bit_depth: u8, 
     // Rough bitrate estimates (Mbps) for different codecs
     let base_mbps = match codec {
         "prores_ks" => {
-            // ProRes bitrates from Apple spec
-            match profile_name(profile_name_from_resolution(width, height)) {
+            // ProRes bitrates from Apple spec - use provided profile or guess from resolution
+            let profile_name = profile.unwrap_or_else(|| profile_name_from_resolution(width, height));
+            match profile_name {
                 "proxy" => 45.0,
                 "lt" => 102.0,
                 "standard" => 147.0,
@@ -187,7 +188,8 @@ pub fn calculate_bitrate(width: u32, height: u32, fps: Rational, bit_depth: u8, 
             0.15 * pixels * fps_val / 1_000_000.0
         }
         "dnxhr" => {
-            match profile_name(profile_name_from_resolution(width, height)) {
+            let profile_name = profile.unwrap_or_else(|| profile_name_from_resolution(width, height));
+            match profile_name {
                 "lb" => 36.0,
                 "sq" => 145.0,
                 "hq" => 220.0,
@@ -207,8 +209,4 @@ fn profile_name_from_resolution(width: u32, height: u32) -> &'static str {
         (3840, 2160) => "4444",
         _ => "hq",
     }
-}
-
-fn profile_name(profile: &str) -> &str {
-    profile
 }
