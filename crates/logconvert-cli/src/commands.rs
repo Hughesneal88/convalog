@@ -266,6 +266,141 @@ impl Commands {
     }
 }
 
+/// Validate grade parameters
+fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()> {
+    // Validate primary grade
+    let primary = &params.primary;
+
+    // Validate lift/gamma/gain/offset ranges (should be reasonable values)
+    for &val in &primary.lift {
+        if val < -1.0 || val > 1.0 {
+            return Err(anyhow::anyhow!("Primary lift values must be between -1.0 and 1.0"));
+        }
+    }
+    for &val in &primary.gamma {
+        if val <= 0.0 || val > 10.0 {
+            return Err(anyhow::anyhow!("Primary gamma values must be positive and reasonable"));
+        }
+    }
+    for &val in &primary.gain {
+        if val < 0.0 || val > 10.0 {
+            return Err(anyhow::anyhow!("Primary gain values must be non-negative and reasonable"));
+        }
+    }
+    for &val in &primary.offset {
+        if val < -1.0 || val > 1.0 {
+            return Err(anyhow::anyhow!("Primary offset values must be between -1.0 and 1.0"));
+        }
+    }
+
+    // Validate contrast/pivot
+    if primary.contrast <= 0.0 || primary.contrast > 10.0 {
+        return Err(anyhow::anyhow!("Contrast must be positive and reasonable"));
+    }
+    if primary.pivot < 0.0 || primary.pivot > 1.0 {
+        return Err(anyhow::anyhow!("Pivot must be between 0.0 and 1.0"));
+    }
+
+    // Validate saturation
+    if params.primary.saturation < 0.0 || params.primary.saturation > 10.0 {
+        return Err(anyhow::anyhow!("Saturation must be non-negative and reasonable"));
+    }
+
+    // Validate temperature/tint (reasonable ranges)
+    if params.primary.temperature < -100.0 || params.primary.temperature > 100.0 {
+        return Err(anyhow::anyhow!("Temperature must be reasonable"));
+    }
+    if params.primary.tint < -100.0 || params.primary.tint > 100.0 {
+        return Err(anyhow::anyhow!("Tint must be reasonable"));
+    }
+
+    // Validate curves
+    let validate_curve = |name: &str, curve: &Vec<[f32; 2]>| -> anyhow::Result<()> {
+        if curve.is_empty() {
+            return Err(anyhow::anyhow!("{} curve cannot be empty", name));
+        }
+        if curve.len() < 2 {
+            return Err(anyhow::anyhow!("{} curve must have at least 2 points", name));
+        }
+        // Check x values are sorted
+        for i in 1..curve.len() {
+            if curve[i][0] <= curve[i-1][0] {
+                return Err(anyhow::anyhow!("{} curve x values must be strictly increasing", name));
+            }
+        }
+        // Check y values are in reasonable range
+        for point in curve {
+            if point[0] < 0.0 || point[0] > 1.0 {
+                return Err(anyhow::anyhow!("{} curve x values must be in [0, 1]", name));
+            }
+            if point[1] < -1.0 || point[1] > 2.0 {
+                return Err(anyhow::anyhow!("{} curve y values must be in reasonable range", name));
+            }
+        }
+        Ok(())
+    };
+
+    validate_curve("master", &params.curves.master)?;
+    validate_curve("red", &params.curves.red)?;
+    validate_curve("green", &params.curves.green)?;
+    validate_curve("blue", &params.curves.blue)?;
+    validate_curve("hue_vs_hue", &params.curves.hue_vs_hue)?;
+    validate_curve("hue_vs_sat", &params.curves.hue_vs_sat)?;
+    validate_curve("luma_vs_sat", &params.curves.luma_vs_sat)?;
+    validate_curve("sat_vs_sat", &params.curves.sat_vs_sat)?;
+
+    // Validate qualifiers
+    for (i, qualifier) in params.qualifiers.iter().enumerate() {
+        if qualifier.hue_center < 0.0 || qualifier.hue_center >= 360.0 {
+            return Err(anyhow::anyhow!("Qualifier {}: hue_center must be in [0, 360)", i));
+        }
+        if qualifier.hue_width <= 0.0 || qualifier.hue_width > 360.0 {
+            return Err(anyhow::anyhow!("Qualifier {}: hue_width must be in (0, 360]", i));
+        }
+        if qualifier.saturation_min < 0.0 || qualifier.saturation_min > 1.0 {
+            return Err(anyhow::anyhow!("Qualifier {}: saturation_min must be in [0, 1]", i));
+        }
+        if qualifier.saturation_max < 0.0 || qualifier.saturation_max > 1.0 {
+            return Err(anyhow::anyhow!("Qualifier {}: saturation_max must be in [0, 1]", i));
+        }
+        if qualifier.saturation_min > qualifier.saturation_max {
+            return Err(anyhow::anyhow!("Qualifier {}: saturation_min must be <= saturation_max", i));
+        }
+        if qualifier.luma_min < 0.0 || qualifier.luma_min > 1.0 {
+            return Err(anyhow::anyhow!("Qualifier {}: luma_min must be in [0, 1]", i));
+        }
+        if qualifier.luma_max < 0.0 || qualifier.luma_max > 1.0 {
+            return Err(anyhow::anyhow!("Qualifier {}: luma_max must be in [0, 1]", i));
+        }
+        if qualifier.luma_min > qualifier.luma_max {
+            return Err(anyhow::anyhow!("Qualifier {}: luma_min must be <= luma_max", i));
+        }
+        if qualifier.softness < 0.0 || qualifier.softness > 100.0 {
+            return Err(anyhow::anyhow!("Qualifier {}: softness must be non-negative and reasonable", i));
+        }
+    }
+
+    // Validate creative grade
+    let creative = &params.creative;
+    if creative.lut_blend < 0.0 || creative.lut_blend > 1.0 {
+        return Err(anyhow::anyhow!("Creative lut_blend must be in [0, 1]"));
+    }
+    if creative.halation < 0.0 || creative.halation > 10.0 {
+        return Err(anyhow::anyhow!("Creative halation must be non-negative and reasonable"));
+    }
+    if creative.grain < 0.0 || creative.grain > 10.0 {
+        return Err(anyhow::anyhow!("Creative grain must be non-negative and reasonable"));
+    }
+    if creative.gate_weave < 0.0 || creative.gate_weave > 10.0 {
+        return Err(anyhow::anyhow!("Creative gate_weave must be non-negative and reasonable"));
+    }
+    if creative.vignette < 0.0 || creative.vignette > 1.0 {
+        return Err(anyhow::anyhow!("Creative vignette must be in [0, 1]"));
+    }
+
+    Ok(())
+}
+
 /// Create ColorConfig for a target log format
 fn color_config_for_log_format(log_format: CliLogFormat) -> core::color::ColorConfig {
     use crate::core::color::{LogFormat, ColorConfig, CurveParams};
@@ -306,7 +441,10 @@ async fn convert_command(
 
     let grade_params = if let Some(grade_path) = grade {
         let content = std::fs::read_to_string(&grade_path)?;
-        serde_json::from_str(&content)?
+        let params: core::grade::GradeParams = serde_json::from_str(&content)
+            .map_err(|e| anyhow::anyhow!("Invalid grade JSON: {}", e))?;
+        validate_grade_params(&params)?;
+        params
     } else {
         core::grade::GradeParams::default()
     };
