@@ -1,6 +1,7 @@
 import React from 'react';
 import { MediaPool } from './components/MediaPool';
 import { ProjectPanel } from './components/ProjectPanel';
+import { Viewer } from './components/Viewer';
 import './main.css';
 
 function App() {
@@ -11,7 +12,10 @@ function App() {
           <MediaPool />
         </aside>
         <div className="main-content">
-          <ProjectPanel />
+          <div className="content-split">
+            <Viewer />
+            <ProjectPanel />
+          </div>
         </div>
       </div>
     </div>
