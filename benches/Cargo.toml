@@ -1,0 +1,12 @@
+[package]
+name = "logconvert-benches"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+logconvert-core = { path = "../crates/logconvert-core" }
+criterion = "0.5"
+logconvert-core = { path = "../crates/logconvert-core" }
+
+[dev-dependencies]
+tempfile = "3.0"

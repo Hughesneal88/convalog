@@ -10,6 +10,7 @@ pub mod metadata;
 pub mod ocio;
 pub mod pipeline;
 pub mod probe;
+pub mod simd_color;
 
 pub use color::{AcesVersion, ColorConfig, CurveParams};
 pub use error::{LogConvertError, Result};
