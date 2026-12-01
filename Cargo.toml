@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/logconvert-core",
     "crates/logconvert-cli",
+    "tests",
 ]
 # crates/logconvert-desktop is a Tauri app handled separately
 
@@ -19,3 +20,6 @@ clap = { version = "4.5", features = ["derive", "env"] }
 anyhow = "1.0"
 uuid = { version = "1.8", features = ["v4", "serde"] }
 image = "0.25"
+chrono = "0.4"
+tokio = { version = "1.0", features = ["full", "test-util"] }
+strum = { version = "0.25", features = ["derive"] }

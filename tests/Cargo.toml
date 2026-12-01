@@ -1,0 +1,22 @@
+[package]
+name = "logconvert-tests"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Integration tests for LogConvert"
+
+[dependencies]
+logconvert-core = { path = "../crates/logconvert-core" }
+image = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+tokio = { workspace = true, features = ["full", "test-util"] }
+anyhow = { workspace = true }
+image = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3.0"
+
+[[test]]
+name = "accuracy_test"
+path = "accuracy_test.rs"
