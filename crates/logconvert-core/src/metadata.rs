@@ -172,7 +172,7 @@ impl From<i32> for MatrixCoefficients {
 }
 
 /// Detected log format
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, strum::Display)]
 pub enum LogFormat {
     /// Rec.709 standard dynamic range
     Rec709,

@@ -120,9 +120,9 @@ pub enum Commands {
         #[arg(long)]
         to_log: CliLogFormat,
 
-        /// LUT file to apply (.cube, .3dl, .look)
+        /// LUT files to apply (.cube, .3dl, .look)
         #[arg(long)]
-        lut: Option<PathBuf>,
+        lut: Vec<PathBuf>,
 
         /// Grade parameters JSON file
         #[arg(long)]
@@ -141,8 +141,16 @@ pub enum Commands {
         container: CliContainer,
 
         /// Bit depth (8, 10, 12, 16)
-        #[arg(long, default_value = "10")]
+        #[arg(long, default_value = "10", value_parser = clap::builder::PossibleValuesParser::new(["8", "10", "12", "16"]).map(|s| s.parse::<u8>().unwrap()))]
         bit_depth: u8,
+
+        /// Overwrite output file if it exists
+        #[arg(long)]
+        overwrite: bool,
+
+        /// Input log format (for override/detection)
+        #[arg(long)]
+        from_log: Option<CliLogFormat>,
 
         /// Preserve metadata from input
         #[arg(long)]
@@ -165,6 +173,18 @@ pub enum Commands {
         /// Output directory
         #[arg(short, long)]
         output_dir: Option<PathBuf>,
+
+        /// Output codec
+        #[arg(long)]
+        codec: Option<CliCodec>,
+
+        /// Output container format
+        #[arg(long, default_value = "mov")]
+        container: CliContainer,
+
+        /// Bit depth (8, 10, 12, 16)
+        #[arg(long, default_value = "10", value_parser = clap::builder::PossibleValuesParser::new(["8", "10", "12", "16"]).map(|s| s.parse::<u8>().unwrap()))]
+        bit_depth: u8,
     },
 
     /// Probe video file metadata
@@ -213,17 +233,22 @@ impl Commands {
                 codec,
                 container,
                 bit_depth,
+                overwrite,
+                from_log,
                 preserve_metadata,
             } => {
-                convert_command(input, to_log, lut, grade, output, codec, container, bit_depth, preserve_metadata).await
+                convert_command(input, to_log, lut, grade, output, codec, container, bit_depth, overwrite, from_log, preserve_metadata).await
             }
             Commands::Batch {
                 inputs,
                 to_log,
                 preset,
                 output_dir,
+                codec,
+                container,
+                bit_depth,
             } => {
-                batch_command(inputs, to_log, preset, output_dir).await
+                batch_command(inputs, to_log, preset, output_dir, codec, container, bit_depth).await
             }
             Commands::Probe { input, json } => {
                 probe_command(input, json).await
@@ -241,23 +266,43 @@ impl Commands {
     }
 }
 
+/// Create ColorConfig for a target log format
+fn color_config_for_log_format(log_format: CliLogFormat) -> core::color::ColorConfig {
+    use crate::core::color::{LogFormat, ColorConfig, CurveParams};
+    let log_fmt: LogFormat = log_format.into();
+
+    // Get the matrix for the target log format
+    let matrix = log_fmt.to_linear_matrix();
+
+    // Use the curve parameters for this log format
+    let curve = CurveParams {
+        log_format,
+        coefficients: None,
+    };
+
+    core::color::ColorConfig::Custom {
+        matrix,
+        curve,
+    }
+}
+
 /// Convert a single video file
 async fn convert_command(
     input: PathBuf,
     to_log: CliLogFormat,
-    lut: Option<PathBuf>,
+    lut: Vec<PathBuf>,
     grade: Option<PathBuf>,
     output: PathBuf,
     codec: Option<CliCodec>,
     container: CliContainer,
     bit_depth: u8,
+    overwrite: bool,
+    from_log: Option<CliLogFormat>,
     preserve_metadata: bool,
 ) -> anyhow::Result<()> {
-    let luts = if let Some(lut_path) = lut {
-        vec![core::lut_parser::parse_cube(&std::fs::read(&lut_path)?)?]
-    } else {
-        vec![]
-    };
+    let luts: Vec<core::lut::Lut3D> = lut.iter()
+    .map(|lut_path| core::lut_parser::parse_cube(&std::fs::read(lut_path)?))
+    .collect::<Result<Vec<_>, _>>()?;
 
     let grade_params = if let Some(grade_path) = grade {
         let content = std::fs::read_to_string(&grade_path)?;
@@ -269,10 +314,8 @@ async fn convert_command(
     let pipeline = core::pipeline::ConversionPipeline {
         input: core::pipeline::VideoInput::File(input),
         target_log: to_log.into(),
-        color_config: core::color::ColorConfig::Custom {
-            matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-            curve: core::color::CurveParams::default(),
-        },
+        input_log: from_log.map(|f| f.into()),
+        color_config: color_config_for_log_format(to_log),
         luts,
         grade: grade_params,
         output: core::pipeline::OutputConfig {
@@ -283,7 +326,7 @@ async fn convert_command(
             container: container.into(),
             output_path: output.clone(),
             preserve_metadata,
-            overwrite: false,
+            overwrite,
         },
     };
 
@@ -307,6 +350,9 @@ async fn batch_command(
     to_log: CliLogFormat,
     preset: String,
     output_dir: Option<PathBuf>,
+    codec: Option<CliCodec>,
+    container: CliContainer,
+    bit_depth: u8,
 ) -> anyhow::Result<()> {
     let pb = ProgressBar::new(inputs.len() as u64);
     pb.set_style(ProgressStyle::default_bar()
@@ -333,18 +379,15 @@ async fn batch_command(
         let pipeline = core::pipeline::ConversionPipeline {
             input: core::pipeline::VideoInput::File(input),
             target_log: to_log.into(),
-            color_config: core::color::ColorConfig::Custom {
-                matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-                curve: core::color::CurveParams::default(),
-            },
+            color_config: color_config_for_log_format(to_log),
             luts: vec![],
             grade: core::grade::GradeParams::default(),
             output: core::pipeline::OutputConfig {
-                codec: core::pipeline::Codec::ProRes422,
-                profile: preset.clone(),
-                bit_depth: 10,
+                codec: codec.unwrap_or(CliCodec::ProRes422).into(),
+                profile: "hq".to_string(),
+                bit_depth,
                 color_tags: core::pipeline::ColorTags::default(),
-                container: core::pipeline::Container::Mov,
+                container: container.into(),
                 output_path: output,
                 preserve_metadata: true,
                 overwrite: false,
@@ -403,7 +446,45 @@ async fn lut_bake_command(
     output: PathBuf,
 ) -> anyhow::Result<()> {
     println!("Baking LUT with grid size {} to {}", grid_size, output.display());
-    // TODO: Implement LUT baking using core::lut::bake_luts
-    println!("LUT baking not yet fully implemented");
+
+    // Parse the grade parameters
+    let grade_content = std::fs::read_to_string(&grade)?;
+    let grade_params: core::grade::GradeParams = serde_json::from_str(&grade_content)?;
+
+    // Parse the LUT files
+    let luts: Vec<core::lut::Lut3D> = lut.iter()
+        .map(|lut_path| core::lut_parser::parse_cube(&std::fs::read(lut_path)?))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    // Check that intensity matches number of LUTs
+    if !intensity.is_empty() && intensity.len() != luts.len() {
+        return Err(anyhow::anyhow!("Number of intensity values must match number of LUTs"));
+    }
+
+    // Default intensity to 1.0 if not provided
+    let intensities: Vec<f32> = if intensity.is_empty() {
+        vec![1.0; luts.len()]
+    } else {
+        intensity
+    };
+
+    // Create LutLayer objects with intensity
+    let layers: Vec<core::lut::LutLayer> = luts.into_iter()
+        .zip(intensities.into_iter())
+        .map(|(lut, intensity)| core::lut::LutLayer {
+            lut,
+            intensity,
+            mode: core::lut::BlendMode::Normal,
+        })
+        .collect();
+
+    // Bake the LUTs
+    let baked_lut = core::lut::bake_luts(&core::lut::Lut3D::identity(grid_size), &grade_params, &layers)?;
+
+    // Export the baked LUT
+    let cube_data = core::lut_parser::to_cube(&baked_lut);
+    std::fs::write(&output, cube_data)?;
+
+    println!("LUT baked successfully to {}", output.display());
     Ok(())
 }

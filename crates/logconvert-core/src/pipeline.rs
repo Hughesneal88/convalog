@@ -249,6 +249,8 @@ pub struct ConversionPipeline {
     pub input: VideoInput,
     /// Target log format for output
     pub target_log: LogFormat,
+    /// Input log format override (for manual override/detection)
+    pub input_log: Option<LogFormat>,
     /// Color configuration for conversion
     pub color_config: ColorConfig,
     /// LUTs to apply in sequence
@@ -726,6 +728,11 @@ fn process_frame(mut frame: VideoFrameData, pipeline: &ConversionPipeline) -> Re
 
 /// Detect input log format from frame metadata or pipeline config
 fn detect_input_log_format(frame: &VideoFrameData, pipeline: &ConversionPipeline) -> Option<crate::color::LogFormat> {
+    // First check if input_log is explicitly provided in the pipeline config
+    if let Some(input_log) = pipeline.input_log {
+        return Some(input_log);
+    }
+
     // In a full implementation, this would use probe metadata from the input file
     // For now, we'll use the target_log as a hint, or default based on common patterns
     // A full implementation would pass the VideoMetadata from probe() to the pipeline
