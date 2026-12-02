@@ -66,6 +66,11 @@ jobs:
         run: |
           brew install ffmpeg cmake pkg-config openssl
 
+      - name: Install dependencies (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install pkgconfig --yes
+
       - name: Cache cargo
         uses: actions/cache@v4
         with:
