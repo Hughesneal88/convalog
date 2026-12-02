@@ -75,7 +75,7 @@ jobs:
             .\C:/vcpkg/bootstrap-vcpkg.bat
           }
           $env:PATH += ";C:/vcpkg"
-          vcpkg install pkg-config --triplet=x64-windows
+          vcpkg install pkgconf --triplet=x64-windows
 
       - name: Cache cargo
         uses: actions/cache@v4
