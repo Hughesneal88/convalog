@@ -327,3 +327,37 @@ fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
         lerp(a[2], b[2], t),
     ]
 }
+
+/// Apply a 3D LUT to an RGB pixel
+pub fn apply_lut(rgb: [f32; 3], lut: &Lut3D) -> [f32; 3] {
+    lut.interpolate(rgb)
+}
+
+/// Bake a series of LUTs into a single 3D LUT
+pub fn bake_luts(luts: &[Lut3D], size: u32) -> Result<Lut3D, LogConvertError> {
+    if luts.is_empty() {
+        return Ok(Lut3D::identity(size));
+    }
+
+    // Start with identity LUT
+    let mut result = Lut3D::identity(size);
+
+    // Apply each LUT in sequence by composing them
+    for lut in luts {
+        // For each point in the result LUT, apply the current LUT
+        let mut new_data = Vec::with_capacity((size * size * size) as usize);
+        for z in 0..size {
+            for y in 0..size {
+                for x in 0..size {
+                    let idx = z * size * size + y * size + x;
+                    let rgb = result.data[idx as usize];
+                    let transformed = lut.interpolate(rgb);
+                    new_data.push(transformed);
+                }
+            }
+        }
+        result.data = new_data;
+    }
+
+    Ok(result)
+}

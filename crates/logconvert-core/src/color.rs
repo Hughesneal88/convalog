@@ -460,3 +460,13 @@ pub fn linear_to_applelog(v: f32) -> f32 {
         C + D * ((v - F) / E).ln()
     }
 }
+
+/// Convert from log-encoded value to linear space using the log format's curve
+pub fn to_linear_space(log_format: LogFormat, log_value: f32) -> f32 {
+    log_format.to_linear_curve(log_value)
+}
+
+/// Convert from linear space to log-encoded value using the log format's curve
+pub fn from_linear_space(log_format: LogFormat, linear_value: f32) -> f32 {
+    log_format.from_linear_curve(linear_value)
+}

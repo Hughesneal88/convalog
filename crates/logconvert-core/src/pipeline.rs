@@ -1232,3 +1232,59 @@ fn preserve_metadata(ictx: &Input, octx: &mut Output) -> Result<()> {
 
     Ok(())
 }
+
+/// Calculate bitrate based on resolution, fps, bit depth, and codec
+fn calculate_bitrate(
+    width: u32,
+    height: u32,
+    frame_rate: (i32, i32),
+    bit_depth: u8,
+    codec_name: &str,
+    profile: Option<&str>,
+) -> u64 {
+    // Calculate pixels per second
+    let pixels_per_frame = (width * height) as f64;
+    let fps = frame_rate.0 as f64 / frame_rate.1 as f64;
+    let pixels_per_second = pixels_per_frame * fps;
+
+    // Base bitrate per pixel (bits per pixel) based on codec and profile
+    let base_bpp = match codec_name {
+        "prores_ks" => match profile {
+            Some("4444") | Some("4444xq") => 20.0, // ProRes 4444/4444XQ ~20 bpp
+            Some("4") => 14.0,                       // ProRes 422 HQ ~14 bpp
+            Some("3") => 10.0,                       // ProRes 422 ~10 bpp
+            Some("2") => 7.0,                        // ProRes 422 LT ~7 bpp
+            Some("1") => 5.0,                        // ProRes 422 Proxy ~5 bpp
+            _ => 10.0,                               // Default ProRes 422 ~10 bpp
+        },
+        "libx264" => match profile {
+            Some("high") => 0.15,    // H.264 High profile ~0.15 bpp
+            Some("main") => 0.12,    // H.264 Main profile ~0.12 bpp
+            Some("baseline") => 0.1, // H.264 Baseline ~0.1 bpp
+            _ => 0.15,
+        },
+        "libx265" => match profile {
+            Some("main") => 0.08,    // HEVC Main ~0.08 bpp
+            Some("main10") => 0.07,  // HEVC Main 10 ~0.07 bpp
+            _ => 0.08,
+        },
+        "dnxhr" => match profile {
+            Some("hqx") => 12.0,  // DNxHR HQX ~12 bpp
+            Some("hq") => 9.0,    // DNxHR HQ ~9 bpp
+            Some("sq") => 5.0,    // DNxHR SQ ~5 bpp
+            Some("lb") => 3.0,    // DNxHR LB ~3 bpp
+            _ => 9.0,
+        },
+        "rawvideo" => 24.0 * (bit_depth as f64 / 8.0), // Raw video: bits per pixel * channels
+        _ => 10.0, // Default fallback ~10 bpp
+    };
+
+    // Adjust for bit depth (higher bit depth = more bits per pixel)
+    let bit_depth_factor = bit_depth as f64 / 8.0;
+
+    // Calculate target bitrate in bits per second
+    let bitrate_bps = pixels_per_second * base_bpp * bit_depth_factor;
+
+    // Clamp to reasonable bounds (1 Mbps to 2 Gbps)
+    bitrate_bps.clamp(1_000_000.0, 2_000_000_000.0) as u64
+}
