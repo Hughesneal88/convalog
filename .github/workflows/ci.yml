@@ -18,6 +18,21 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.78
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libclang-dev \
+            libssl-dev \
+            pkg-config \
+            ffmpeg \
+            cmake \
+            libavcodec-dev \
+            libavformat-dev \
+            libavutil-dev \
+            libswscale-dev \
+            libavfilter-dev \
+            libavdevice-dev
       - name: Cache cargo
         uses: actions/cache@v4
         with:
@@ -38,6 +53,21 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.78
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libclang-dev \
+            libssl-dev \
+            pkg-config \
+            ffmpeg \
+            cmake \
+            libavcodec-dev \
+            libavformat-dev \
+            libavutil-dev \
+            libswscale-dev \
+            libavfilter-dev \
+            libavdevice-dev
       - name: Cache cargo
         uses: actions/cache@v4
         with:
@@ -59,6 +89,21 @@ jobs:
         with:
           toolchain: 1.78
           components: clippy
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libclang-dev \
+            libssl-dev \
+            pkg-config \
+            ffmpeg \
+            cmake \
+            libavcodec-dev \
+            libavformat-dev \
+            libavutil-dev \
+            libswscale-dev \
+            libavfilter-dev \
+            libavdevice-dev
       - name: Cache cargo
         uses: actions/cache@v4
         with:
@@ -80,5 +125,29 @@ jobs:
         with:
           toolchain: 1.78
           components: rustfmt
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libclang-dev \
+            libssl-dev \
+            pkg-config \
+            ffmpeg \
+            cmake \
+            libavcodec-dev \
+            libavformat-dev \
+            libavutil-dev \
+            libswscale-dev \
+            libavfilter-dev \
+            libavdevice-dev
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
       - name: Run cargo fmt
         run: cargo fmt --all -- --check
