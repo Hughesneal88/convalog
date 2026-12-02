@@ -69,8 +69,13 @@ jobs:
       - name: Install dependencies (Windows)
         if: runner.os == 'Windows'
         run: |
-          # Install pkg-config via vcpkg (pre-installed on GitHub Actions Windows runners)
-          vcpkg install pkg-config --x64-windows
+          # Install vcpkg if not present, then install pkg-config
+          if (! (Test-Path "C:/vcpkg")) {
+            git clone https://github.com/microsoft/vcpkg.git C:/vcpkg
+            .\C:/vcpkg/bootstrap-vcpkg.bat
+          }
+          $env:PATH += ";C:/vcpkg"
+          vcpkg install pkg-config --triplet=x64-windows
 
       - name: Cache cargo
         uses: actions/cache@v4
