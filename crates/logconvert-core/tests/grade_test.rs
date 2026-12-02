@@ -1,6 +1,6 @@
 //! Tests for grading parameters and color math
 
-use logconvert_core::grade::{GradeParams, PrimaryGrade, apply_primary, apply_grade};
+use logconvert_core::grade::{apply_grade, apply_primary, GradeParams, PrimaryGrade};
 
 #[test]
 fn test_primary_grade_lgg() {
@@ -42,9 +42,7 @@ fn test_primary_grade_offset() {
 
 #[test]
 fn test_primary_grade_contrast_pivot() {
-    let grade = GradeParams::default()
-        .with_contrast(1.5)
-        .with_pivot(0.5);
+    let grade = GradeParams::default().with_contrast(1.5).with_pivot(0.5);
     let input = [0.5, 0.5, 0.5];
     let output = apply_primary(&input, &grade.primary);
     // At pivot point, contrast has no effect
@@ -127,12 +125,12 @@ fn test_curve_evaluation_catmull_rom() {
 
 #[test]
 fn test_hsl_qualifier() {
-    use logconvert_core::grade::{Qualifier, hsl_qualifier_mask};
+    use logconvert_core::grade::{hsl_qualifier_mask, Qualifier};
 
     // Qualifier for reds
     let qualifier = Qualifier {
-        hue_center: 0.0,      // Red
-        hue_width: 30.0,      // ±30 degrees
+        hue_center: 0.0, // Red
+        hue_width: 30.0, // ±30 degrees
         saturation_min: 0.2,
         saturation_max: 1.0,
         luma_min: 0.0,

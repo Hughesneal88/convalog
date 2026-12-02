@@ -28,37 +28,50 @@ pub fn parse_cube(data: &[u8]) -> Result<Lut3D> {
 
         match parts[0].to_uppercase().as_str() {
             "LUT_3D_SIZE" => {
-                size = parts[1].parse()
+                size = parts[1]
+                    .parse()
                     .map_err(|e| LogConvertError::Lut(format!("Invalid LUT_3D_SIZE: {}", e)))?;
                 if size == 0 {
                     return Err(LogConvertError::Lut("LUT_3D_SIZE must be > 0".to_string()));
                 }
             }
             "LUT_1D_SIZE" => {
-                return Err(LogConvertError::Lut("1D LUT not supported in .cube parser, use parse_cube_1d".to_string()));
+                return Err(LogConvertError::Lut(
+                    "1D LUT not supported in .cube parser, use parse_cube_1d".to_string(),
+                ));
             }
             "DOMAIN_MIN" => {
                 if parts.len() >= 4 {
-                    domain_min[0] = parts[1].parse()
-                        .map_err(|e| LogConvertError::Lut(format!("Invalid DOMAIN_MIN R: {}", e)))?;
-                    domain_min[1] = parts[2].parse()
-                        .map_err(|e| LogConvertError::Lut(format!("Invalid DOMAIN_MIN G: {}", e)))?;
-                    domain_min[2] = parts[3].parse()
-                        .map_err(|e| LogConvertError::Lut(format!("Invalid DOMAIN_MIN B: {}", e)))?;
+                    domain_min[0] = parts[1].parse().map_err(|e| {
+                        LogConvertError::Lut(format!("Invalid DOMAIN_MIN R: {}", e))
+                    })?;
+                    domain_min[1] = parts[2].parse().map_err(|e| {
+                        LogConvertError::Lut(format!("Invalid DOMAIN_MIN G: {}", e))
+                    })?;
+                    domain_min[2] = parts[3].parse().map_err(|e| {
+                        LogConvertError::Lut(format!("Invalid DOMAIN_MIN B: {}", e))
+                    })?;
                 } else {
-                    return Err(LogConvertError::Lut("DOMAIN_MIN requires 3 values".to_string()));
+                    return Err(LogConvertError::Lut(
+                        "DOMAIN_MIN requires 3 values".to_string(),
+                    ));
                 }
             }
             "DOMAIN_MAX" => {
                 if parts.len() >= 4 {
-                    domain_max[0] = parts[1].parse()
-                        .map_err(|e| LogConvertError::Lut(format!("Invalid DOMAIN_MAX R: {}", e)))?;
-                    domain_max[1] = parts[2].parse()
-                        .map_err(|e| LogConvertError::Lut(format!("Invalid DOMAIN_MAX G: {}", e)))?;
-                    domain_max[2] = parts[3].parse()
-                        .map_err(|e| LogConvertError::Lut(format!("Invalid DOMAIN_MAX B: {}", e)))?;
+                    domain_max[0] = parts[1].parse().map_err(|e| {
+                        LogConvertError::Lut(format!("Invalid DOMAIN_MAX R: {}", e))
+                    })?;
+                    domain_max[1] = parts[2].parse().map_err(|e| {
+                        LogConvertError::Lut(format!("Invalid DOMAIN_MAX G: {}", e))
+                    })?;
+                    domain_max[2] = parts[3].parse().map_err(|e| {
+                        LogConvertError::Lut(format!("Invalid DOMAIN_MAX B: {}", e))
+                    })?;
                 } else {
-                    return Err(LogConvertError::Lut("DOMAIN_MAX requires 3 values".to_string()));
+                    return Err(LogConvertError::Lut(
+                        "DOMAIN_MAX requires 3 values".to_string(),
+                    ));
                 }
             }
             "TITLE" => {
@@ -71,24 +84,32 @@ pub fn parse_cube(data: &[u8]) -> Result<Lut3D> {
                     // but the spec says it can be 6 values (min/max per channel)
                     if parts.len() >= 7 {
                         // Full per-channel input range
-                        domain_min[0] = parts[1].parse()
-                            .map_err(|e| LogConvertError::Lut(format!("Invalid INPUT_RANGE R min: {}", e)))?;
-                        domain_max[0] = parts[2].parse()
-                            .map_err(|e| LogConvertError::Lut(format!("Invalid INPUT_RANGE R max: {}", e)))?;
-                        domain_min[1] = parts[3].parse()
-                            .map_err(|e| LogConvertError::Lut(format!("Invalid INPUT_RANGE G min: {}", e)))?;
-                        domain_max[1] = parts[4].parse()
-                            .map_err(|e| LogConvertError::Lut(format!("Invalid INPUT_RANGE G max: {}", e)))?;
-                        domain_min[2] = parts[5].parse()
-                            .map_err(|e| LogConvertError::Lut(format!("Invalid INPUT_RANGE B min: {}", e)))?;
-                        domain_max[2] = parts[6].parse()
-                            .map_err(|e| LogConvertError::Lut(format!("Invalid INPUT_RANGE B max: {}", e)))?;
+                        domain_min[0] = parts[1].parse().map_err(|e| {
+                            LogConvertError::Lut(format!("Invalid INPUT_RANGE R min: {}", e))
+                        })?;
+                        domain_max[0] = parts[2].parse().map_err(|e| {
+                            LogConvertError::Lut(format!("Invalid INPUT_RANGE R max: {}", e))
+                        })?;
+                        domain_min[1] = parts[3].parse().map_err(|e| {
+                            LogConvertError::Lut(format!("Invalid INPUT_RANGE G min: {}", e))
+                        })?;
+                        domain_max[1] = parts[4].parse().map_err(|e| {
+                            LogConvertError::Lut(format!("Invalid INPUT_RANGE G max: {}", e))
+                        })?;
+                        domain_min[2] = parts[5].parse().map_err(|e| {
+                            LogConvertError::Lut(format!("Invalid INPUT_RANGE B min: {}", e))
+                        })?;
+                        domain_max[2] = parts[6].parse().map_err(|e| {
+                            LogConvertError::Lut(format!("Invalid INPUT_RANGE B max: {}", e))
+                        })?;
                     } else if parts.len() >= 3 {
                         // Global input range applied to all channels
-                        let min_val = parts[1].parse()
-                            .map_err(|e| LogConvertError::Lut(format!("Invalid INPUT_RANGE min: {}", e)))?;
-                        let max_val = parts[2].parse()
-                            .map_err(|e| LogConvertError::Lut(format!("Invalid INPUT_RANGE max: {}", e)))?;
+                        let min_val = parts[1].parse().map_err(|e| {
+                            LogConvertError::Lut(format!("Invalid INPUT_RANGE min: {}", e))
+                        })?;
+                        let max_val = parts[2].parse().map_err(|e| {
+                            LogConvertError::Lut(format!("Invalid INPUT_RANGE max: {}", e))
+                        })?;
                         domain_min = [min_val, min_val, min_val];
                         domain_max = [max_val, max_val, max_val];
                     }
@@ -105,11 +126,14 @@ pub fn parse_cube(data: &[u8]) -> Result<Lut3D> {
             _ => {
                 // Data line - three float values
                 if parts.len() >= 3 {
-                    let r = parts[0].parse()
+                    let r = parts[0]
+                        .parse()
                         .map_err(|e| LogConvertError::Lut(format!("Invalid R value: {}", e)))?;
-                    let g = parts[1].parse()
+                    let g = parts[1]
+                        .parse()
                         .map_err(|e| LogConvertError::Lut(format!("Invalid G value: {}", e)))?;
-                    let b = parts[2].parse()
+                    let b = parts[2]
+                        .parse()
                         .map_err(|e| LogConvertError::Lut(format!("Invalid B value: {}", e)))?;
                     values.push([r, g, b]);
                     data_started = true;
@@ -124,9 +148,11 @@ pub fn parse_cube(data: &[u8]) -> Result<Lut3D> {
 
     let expected = (size * size * size) as usize;
     if values.len() != expected {
-        return Err(LogConvertError::Lut(
-            format!("Data size mismatch: expected {} values, got {}", expected, values.len())
-        ));
+        return Err(LogConvertError::Lut(format!(
+            "Data size mismatch: expected {} values, got {}",
+            expected,
+            values.len()
+        )));
     }
 
     Ok(Lut3D::new(size, values, domain_min, domain_max))
@@ -156,29 +182,37 @@ pub fn parse_cube_1d(data: &[u8]) -> Result<Lut1D> {
 
         match parts[0].to_uppercase().as_str() {
             "LUT_1D_SIZE" => {
-                size = parts[1].parse()
+                size = parts[1]
+                    .parse()
                     .map_err(|e| LogConvertError::Lut(format!("Invalid LUT_1D_SIZE: {}", e)))?;
             }
             "DOMAIN_MIN" => {
                 if parts.len() >= 2 {
-                    domain_min[0] = parts[1].parse()
+                    domain_min[0] = parts[1]
+                        .parse()
                         .map_err(|e| LogConvertError::Lut(format!("Invalid DOMAIN_MIN: {}", e)))?;
                 } else {
-                    return Err(LogConvertError::Lut("DOMAIN_MIN requires 1 value".to_string()));
+                    return Err(LogConvertError::Lut(
+                        "DOMAIN_MIN requires 1 value".to_string(),
+                    ));
                 }
             }
             "DOMAIN_MAX" => {
                 if parts.len() >= 2 {
-                    domain_max[0] = parts[1].parse()
+                    domain_max[0] = parts[1]
+                        .parse()
                         .map_err(|e| LogConvertError::Lut(format!("Invalid DOMAIN_MAX: {}", e)))?;
                 } else {
-                    return Err(LogConvertError::Lut("DOMAIN_MAX requires 1 value".to_string()));
+                    return Err(LogConvertError::Lut(
+                        "DOMAIN_MAX requires 1 value".to_string(),
+                    ));
                 }
             }
             _ => {
                 // Data line - single float value
                 if parts.len() >= 1 {
-                    let v = parts[0].parse()
+                    let v = parts[0]
+                        .parse()
                         .map_err(|e| LogConvertError::Lut(format!("Invalid value: {}", e)))?;
                     values.push(v);
                 }
@@ -191,9 +225,11 @@ pub fn parse_cube_1d(data: &[u8]) -> Result<Lut1D> {
     }
 
     if values.len() != size as usize {
-        return Err(LogConvertError::Lut(
-            format!("Data size mismatch: expected {} values, got {}", size, values.len())
-        ));
+        return Err(LogConvertError::Lut(format!(
+            "Data size mismatch: expected {} values, got {}",
+            size,
+            values.len()
+        )));
     }
 
     Ok(Lut1D::new(size, values, domain_min, domain_max))
@@ -229,7 +265,9 @@ pub fn parse_3dl(data: &[u8]) -> Result<Lut3D> {
     }
 
     if size == 0 {
-        return Err(LogConvertError::Lut("Missing size in .3dl file".to_string()));
+        return Err(LogConvertError::Lut(
+            "Missing size in .3dl file".to_string(),
+        ));
     }
 
     let mut values = Vec::new();
@@ -275,11 +313,14 @@ pub fn parse_3dl(data: &[u8]) -> Result<Lut3D> {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.len() >= 3 {
                 // Found 3D data, process this line
-                let r = parts[0].parse()
+                let r = parts[0]
+                    .parse()
                     .map_err(|e| LogConvertError::Lut(format!("Invalid R value: {}", e)))?;
-                let g = parts[1].parse()
+                let g = parts[1]
+                    .parse()
                     .map_err(|e| LogConvertError::Lut(format!("Invalid G value: {}", e)))?;
-                let b = parts[2].parse()
+                let b = parts[2]
+                    .parse()
                     .map_err(|e| LogConvertError::Lut(format!("Invalid B value: {}", e)))?;
                 values.push([r, g, b]);
                 break;
@@ -289,11 +330,14 @@ pub fn parse_3dl(data: &[u8]) -> Result<Lut3D> {
         // Process the first data line we found
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() >= 3 {
-            let r = parts[0].parse()
+            let r = parts[0]
+                .parse()
                 .map_err(|e| LogConvertError::Lut(format!("Invalid R value: {}", e)))?;
-            let g = parts[1].parse()
+            let g = parts[1]
+                .parse()
                 .map_err(|e| LogConvertError::Lut(format!("Invalid G value: {}", e)))?;
-            let b = parts[2].parse()
+            let b = parts[2]
+                .parse()
                 .map_err(|e| LogConvertError::Lut(format!("Invalid B value: {}", e)))?;
             values.push([r, g, b]);
         }
@@ -308,11 +352,14 @@ pub fn parse_3dl(data: &[u8]) -> Result<Lut3D> {
 
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() >= 3 {
-            let r = parts[0].parse()
+            let r = parts[0]
+                .parse()
                 .map_err(|e| LogConvertError::Lut(format!("Invalid R value: {}", e)))?;
-            let g = parts[1].parse()
+            let g = parts[1]
+                .parse()
                 .map_err(|e| LogConvertError::Lut(format!("Invalid G value: {}", e)))?;
-            let b = parts[2].parse()
+            let b = parts[2]
+                .parse()
                 .map_err(|e| LogConvertError::Lut(format!("Invalid B value: {}", e)))?;
             values.push([r, g, b]);
         }
@@ -320,9 +367,11 @@ pub fn parse_3dl(data: &[u8]) -> Result<Lut3D> {
 
     let expected = (size * size * size) as usize;
     if values.len() != expected {
-        return Err(LogConvertError::Lut(
-            format!("3DL data size mismatch: expected {} values, got {}", expected, values.len())
-        ));
+        return Err(LogConvertError::Lut(format!(
+            "3DL data size mismatch: expected {} values, got {}",
+            expected,
+            values.len()
+        )));
     }
 
     Ok(Lut3D::new(size, values, domain_min, domain_max))
@@ -353,8 +402,14 @@ pub fn to_cube(lut: &Lut3D) -> String {
 
     output.push_str("# Generated by LogConvert\n");
     output.push_str(&format!("LUT_3D_SIZE {}\n", lut.size));
-    output.push_str(&format!("DOMAIN_MIN {} {} {}\n", lut.domain_min[0], lut.domain_min[1], lut.domain_min[2]));
-    output.push_str(&format!("DOMAIN_MAX {} {} {}\n", lut.domain_max[0], lut.domain_max[1], lut.domain_max[2]));
+    output.push_str(&format!(
+        "DOMAIN_MIN {} {} {}\n",
+        lut.domain_min[0], lut.domain_min[1], lut.domain_min[2]
+    ));
+    output.push_str(&format!(
+        "DOMAIN_MAX {} {} {}\n",
+        lut.domain_max[0], lut.domain_max[1], lut.domain_max[2]
+    ));
 
     for (i, &[r, g, b]) in lut.data.iter().enumerate() {
         output.push_str(&format!("{} {} {}\n", r, g, b));

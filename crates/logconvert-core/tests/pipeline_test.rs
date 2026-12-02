@@ -1,10 +1,12 @@
 //! Tests for FFmpeg pipeline - decode/process/encode
 
-use logconvert_core::pipeline::{ConversionPipeline, convert, VideoInput, OutputConfig, Codec, Container};
 use logconvert_core::color::ColorConfig;
+use logconvert_core::color::LogFormat;
 use logconvert_core::grade::GradeParams;
 use logconvert_core::lut::Lut3D;
-use logconvert_core::color::LogFormat;
+use logconvert_core::pipeline::{
+    convert, Codec, Container, ConversionPipeline, OutputConfig, VideoInput,
+};
 use std::path::Path;
 
 #[test]

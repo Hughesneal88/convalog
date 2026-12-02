@@ -1,7 +1,7 @@
 //! FFmpeg utility functions
 
 use crate::error::{LogConvertError, Result};
-use ffmpeg_next::{Codec, format::Pixel, Rational};
+use ffmpeg_next::{format::Pixel, Codec, Rational};
 use std::path::Path;
 
 /// Get FFmpeg codec by name
@@ -22,9 +22,11 @@ pub fn parse_rational(s: &str) -> Result<Rational> {
     if parts.len() != 2 {
         return Err(LogConvertError::Ffmpeg(format!("Invalid rational: {}", s)));
     }
-    let num = parts[0].parse::<i32>()
+    let num = parts[0]
+        .parse::<i32>()
         .map_err(|e| LogConvertError::Ffmpeg(format!("Invalid numerator: {}", e)))?;
-    let den = parts[1].parse::<i32>()
+    let den = parts[1]
+        .parse::<i32>()
         .map_err(|e| LogConvertError::Ffmpeg(format!("Invalid denominator: {}", e)))?;
     Ok(Rational::new(num, den))
 }
@@ -53,7 +55,9 @@ pub fn get_video_stream_info(path: &Path) -> Result<VideoStreamInfo> {
         format: format!("{:?}", params.format()),
         frame_rate: stream.avg_frame_rate().to_string(),
         time_base: stream.time_base().to_string(),
-        duration: stream.duration().map(|d| d as f64 * stream.time_base().0 as f64 / stream.time_base().1 as f64),
+        duration: stream
+            .duration()
+            .map(|d| d as f64 * stream.time_base().0 as f64 / stream.time_base().1 as f64),
         bit_rate: params.bit_rate(),
     })
 }
@@ -83,10 +87,7 @@ pub fn codec_supports_pixel_format(codec: &str, pixel_fmt: Pixel) -> bool {
             pixel_fmt,
             Pixel::YUV420P | Pixel::YUV420P10LE | Pixel::YUV422P | Pixel::YUV422P10LE
         ),
-        "dnxhr" => matches!(
-            pixel_fmt,
-            Pixel::YUV422P | Pixel::YUV422P10LE
-        ),
+        "dnxhr" => matches!(pixel_fmt, Pixel::YUV422P | Pixel::YUV422P10LE),
         _ => true, // Assume supported for unknown codecs
     }
 }
@@ -120,7 +121,11 @@ pub fn optimal_pixel_format(codec: &str, bit_depth: u8) -> Pixel {
 }
 
 /// Set encoder options for ProRes
-pub fn set_prores_options(priv_data: &mut ffmpeg_next::Dictionary, profile: &str, bit_depth: u8) -> Result<()> {
+pub fn set_prores_options(
+    priv_data: &mut ffmpeg_next::Dictionary,
+    profile: &str,
+    bit_depth: u8,
+) -> Result<()> {
     // Set profile (0=proxy, 1=lt, 2=standard, 3=hq, 4=4444, 5=4444xq)
     let profile_num = match profile {
         "proxy" => "0",
@@ -143,7 +148,11 @@ pub fn set_prores_options(priv_data: &mut ffmpeg_next::Dictionary, profile: &str
 }
 
 /// Set encoder options for H.264/H.265
-pub fn set_h264_options(priv_data: &mut ffmpeg_next::Dictionary, preset: &str, crf: u32) -> Result<()> {
+pub fn set_h264_options(
+    priv_data: &mut ffmpeg_next::Dictionary,
+    preset: &str,
+    crf: u32,
+) -> Result<()> {
     priv_data.set("preset", preset)?;
     priv_data.set("crf", crf.to_string())?;
     Ok(())
@@ -163,7 +172,14 @@ pub fn set_dnxhr_options(priv_data: &mut ffmpeg_next::Dictionary, profile: &str)
 }
 
 /// Calculate optimal bitrate for resolution, frame rate, and codec profile
-pub fn calculate_bitrate(width: u32, height: u32, fps: Rational, bit_depth: u8, codec: &str, profile: Option<&str>) -> u64 {
+pub fn calculate_bitrate(
+    width: u32,
+    height: u32,
+    fps: Rational,
+    bit_depth: u8,
+    codec: &str,
+    profile: Option<&str>,
+) -> u64 {
     let pixels = (width * height) as f64;
     let fps_val = fps.0 as f64 / fps.1 as f64;
     let bit_depth_factor = (bit_depth as f64) / 8.0;
@@ -172,7 +188,8 @@ pub fn calculate_bitrate(width: u32, height: u32, fps: Rational, bit_depth: u8, 
     let base_mbps = match codec {
         "prores_ks" => {
             // ProRes bitrates from Apple spec - use provided profile or guess from resolution
-            let profile_name = profile.unwrap_or_else(|| profile_name_from_resolution(width, height));
+            let profile_name =
+                profile.unwrap_or_else(|| profile_name_from_resolution(width, height));
             match profile_name {
                 "proxy" => 45.0,
                 "lt" => 102.0,
@@ -188,7 +205,8 @@ pub fn calculate_bitrate(width: u32, height: u32, fps: Rational, bit_depth: u8, 
             0.15 * pixels * fps_val / 1_000_000.0
         }
         "dnxhr" => {
-            let profile_name = profile.unwrap_or_else(|| profile_name_from_resolution(width, height));
+            let profile_name =
+                profile.unwrap_or_else(|| profile_name_from_resolution(width, height));
             match profile_name {
                 "lb" => 36.0,
                 "sq" => 145.0,

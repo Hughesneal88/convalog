@@ -10,7 +10,7 @@ fn test_probe_returns_metadata() {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let workspace_root = Path::new(&manifest_dir).parent().unwrap().parent().unwrap();
     let asset_path = workspace_root.join("test_assets").join("slog3_1080p.mov");
-    
+
     let metadata = probe(&asset_path).unwrap();
     assert_eq!(metadata.width, 1920);
     assert_eq!(metadata.height, 1080);

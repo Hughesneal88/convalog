@@ -237,12 +237,12 @@ impl LogFormat {
             LogFormat::Linear => log_value,
             LogFormat::ArriLogC => crate::color::logc3_to_linear(log_value), // Alias to LogC3
             LogFormat::RedLogFilm => crate::color::redlog3g10_to_linear(log_value), // Approximate
-            LogFormat::NLog => crate::color::vlog_to_linear(log_value), // Approximate
-            LogFormat::FLog => crate::color::vlog_to_linear(log_value), // Approximate
-            LogFormat::FLogL => crate::color::vlogl_to_linear(log_value), // Approximate
-            LogFormat::BmdFilm => crate::color::logc3_to_linear(log_value), // Approximate
+            LogFormat::NLog => crate::color::vlog_to_linear(log_value),      // Approximate
+            LogFormat::FLog => crate::color::vlog_to_linear(log_value),      // Approximate
+            LogFormat::FLogL => crate::color::vlogl_to_linear(log_value),    // Approximate
+            LogFormat::BmdFilm => crate::color::logc3_to_linear(log_value),  // Approximate
             LogFormat::SLog => crate::color::slog2_to_linear(log_value), // Approximate to S-Log2
-            LogFormat::Unknown => log_value, // Identity for unknown
+            LogFormat::Unknown => log_value,                             // Identity for unknown
         }
     }
 

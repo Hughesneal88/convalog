@@ -1,15 +1,15 @@
 //! FFmpeg pipeline for video decode/process/encode
 
-use crate::color::{ColorConfig, LogFormat, CurveParams};
-use crate::grade::{GradeParams, apply_grade};
-use crate::lut::{Lut3D, apply_lut};
+use crate::color::{ColorConfig, CurveParams, LogFormat};
+use crate::error::{LogConvertError, Result};
+use crate::grade::{apply_grade, GradeParams};
+use crate::lut::{apply_lut, Lut3D};
 use crate::metadata::VideoMetadata;
 use crate::probe::probe;
-use crate::error::{LogConvertError, Result};
-use ffmpeg_next::format::context::{Input, Output};
-use ffmpeg_next::media::Type;
 use ffmpeg_next::codec::Context;
+use ffmpeg_next::format::context::{Input, Output};
 use ffmpeg_next::frame::Video as VideoFrame;
+use ffmpeg_next::media::Type;
 use ffmpeg_next::software::scaling::{Context as SwsContext, Flags};
 use ffmpeg_next::util::frame::Video as VideoFrameMut;
 use std::path::{Path, PathBuf};
@@ -69,10 +69,10 @@ impl Codec {
     /// Get default profile for codec
     pub fn default_profile(&self) -> &'static str {
         match self {
-            Codec::ProRes422 => "3",      // ProRes 422
-            Codec::ProRes422HQ => "4",    // ProRes 422 HQ
-            Codec::ProRes422LT => "2",    // ProRes 422 LT
-            Codec::ProRes4444 => "4444",  // ProRes 4444
+            Codec::ProRes422 => "3",       // ProRes 422
+            Codec::ProRes422HQ => "4",     // ProRes 422 HQ
+            Codec::ProRes422LT => "2",     // ProRes 422 LT
+            Codec::ProRes4444 => "4444",   // ProRes 4444
             Codec::ProRes4444XQ => "4444", // ProRes 4444 XQ
             Codec::H264 => "high",
             Codec::Hevc => "main",
@@ -86,19 +86,39 @@ impl Codec {
     pub fn default_pixel_format(&self, bit_depth: u8) -> &'static str {
         match self {
             Codec::ProRes422 | Codec::ProRes422HQ | Codec::ProRes422LT => {
-                if bit_depth >= 10 { "yuv422p10le" } else { "yuv422p" }
+                if bit_depth >= 10 {
+                    "yuv422p10le"
+                } else {
+                    "yuv422p"
+                }
             }
             Codec::ProRes4444 | Codec::ProRes4444XQ => {
-                if bit_depth >= 10 { "yuv444p10le" } else { "yuv444p" }
+                if bit_depth >= 10 {
+                    "yuv444p10le"
+                } else {
+                    "yuv444p"
+                }
             }
             Codec::H264 | Codec::Hevc => {
-                if bit_depth >= 10 { "yuv420p10le" } else { "yuv420p" }
+                if bit_depth >= 10 {
+                    "yuv420p10le"
+                } else {
+                    "yuv420p"
+                }
             }
             Codec::DnxhrHqx | Codec::DnxhrHq => {
-                if bit_depth >= 10 { "yuv422p10le" } else { "yuv422p" }
+                if bit_depth >= 10 {
+                    "yuv422p10le"
+                } else {
+                    "yuv422p"
+                }
             }
             Codec::RawVideo => {
-                if bit_depth >= 10 { "gbrp10le" } else { "gbrp" }
+                if bit_depth >= 10 {
+                    "gbrp10le"
+                } else {
+                    "gbrp"
+                }
             }
         }
     }
@@ -281,7 +301,11 @@ pub fn convert(pipeline: ConversionPipeline) -> Result<ConversionResult> {
     // Probe input to get metadata
     let input_path = match &pipeline.input {
         VideoInput::File(path) => path,
-        VideoInput::Frames(_) => return Err(LogConvertError::Pipeline("Frame input not supported yet".to_string())),
+        VideoInput::Frames(_) => {
+            return Err(LogConvertError::Pipeline(
+                "Frame input not supported yet".to_string(),
+            ))
+        }
     };
 
     let input_metadata = probe(input_path)?;
@@ -325,7 +349,8 @@ pub fn convert(pipeline: ConversionPipeline) -> Result<ConversionResult> {
             continue;
         }
 
-        decoder.send_packet(&packet)
+        decoder
+            .send_packet(&packet)
             .map_err(|e| LogConvertError::Pipeline(format!("Failed to send packet: {}", e)))?;
 
         let mut frame = VideoFrame::empty();
@@ -340,13 +365,15 @@ pub fn convert(pipeline: ConversionPipeline) -> Result<ConversionResult> {
             let output_frame = convert_f32_to_frame(processed_data, &encoder)?;
 
             // Encode
-            encoder.send_frame(&output_frame)
+            encoder
+                .send_frame(&output_frame)
                 .map_err(|e| LogConvertError::Pipeline(format!("Failed to send frame: {}", e)))?;
 
             let mut encoded_packet = ffmpeg_next::Packet::empty();
             while encoder.receive_packet(&mut encoded_packet).is_ok() {
-                encoded_packet.write(&mut octx)
-                    .map_err(|e| LogConvertError::Pipeline(format!("Failed to write packet: {}", e)))?;
+                encoded_packet.write(&mut octx).map_err(|e| {
+                    LogConvertError::Pipeline(format!("Failed to write packet: {}", e))
+                })?;
             }
 
             frames_processed += 1;
@@ -354,13 +381,15 @@ pub fn convert(pipeline: ConversionPipeline) -> Result<ConversionResult> {
     }
 
     // Flush encoder
-    encoder.send_frame(None)
+    encoder
+        .send_frame(None)
         .map_err(|e| LogConvertError::Pipeline(format!("Failed to flush encoder: {}", e)))?;
 
     let mut encoded_packet = ffmpeg_next::Packet::empty();
     while encoder.receive_packet(&mut encoded_packet).is_ok() {
-        encoded_packet.write(&mut octx)
-            .map_err(|e| LogConvertError::Pipeline(format!("Failed to write flush packet: {}", e)))?;
+        encoded_packet.write(&mut octx).map_err(|e| {
+            LogConvertError::Pipeline(format!("Failed to write flush packet: {}", e))
+        })?;
     }
 
     // Write trailer
@@ -378,30 +407,41 @@ pub fn convert(pipeline: ConversionPipeline) -> Result<ConversionResult> {
         path: output_path,
         frames_processed,
         processing_time,
-        metadata: if pipeline.output.preserve_metadata { Some(input_metadata) } else { None },
+        metadata: if pipeline.output.preserve_metadata {
+            Some(input_metadata)
+        } else {
+            None
+        },
     })
 }
 
 /// Create decoder for input stream
 fn create_decoder(ictx: &Input, stream_idx: usize) -> Result<Context> {
-    let stream = ictx.stream(stream_idx)
+    let stream = ictx
+        .stream(stream_idx)
         .ok_or_else(|| LogConvertError::Pipeline("Stream not found".to_string()))?;
 
     let codec_params = stream.parameters();
     let decoder = Context::new()
         .map_err(|e| LogConvertError::Pipeline(format!("Failed to create decoder: {}", e)))?;
 
-    decoder.set_parameters(&codec_params)
+    decoder
+        .set_parameters(&codec_params)
         .map_err(|e| LogConvertError::Pipeline(format!("Failed to set decoder params: {}", e)))?;
 
-    decoder.open()
+    decoder
+        .open()
         .map_err(|e| LogConvertError::Pipeline(format!("Failed to open decoder: {}", e)))?;
 
     Ok(decoder)
 }
 
 /// Create encoder for output stream
-fn create_encoder(octx: &mut Output, pipeline: &ConversionPipeline, input_metadata: &VideoMetadata) -> Result<Context> {
+fn create_encoder(
+    octx: &mut Output,
+    pipeline: &ConversionPipeline,
+    input_metadata: &VideoMetadata,
+) -> Result<Context> {
     let codec = pipeline.output.codec;
     let bit_depth = pipeline.output.bit_depth;
 
@@ -411,8 +451,10 @@ fn create_encoder(octx: &mut Output, pipeline: &ConversionPipeline, input_metada
     // Set encoder parameters
     encoder.set_width(input_metadata.width);
     encoder.set_height(input_metadata.height);
-    encoder.set_format(ffmpeg_next::format::Pixel::from_str(codec.default_pixel_format(bit_depth))
-        .map_err(|e| LogConvertError::Pipeline(format!("Invalid pixel format: {}", e)))?);
+    encoder.set_format(
+        ffmpeg_next::format::Pixel::from_str(codec.default_pixel_format(bit_depth))
+            .map_err(|e| LogConvertError::Pipeline(format!("Invalid pixel format: {}", e)))?,
+    );
 
     // Use input frame rate instead of hardcoded 30fps
     let time_base = parse_input_frame_rate(input_metadata)?;
@@ -430,16 +472,22 @@ fn create_encoder(octx: &mut Output, pipeline: &ConversionPipeline, input_metada
     encoder.set_bit_rate(bitrate);
 
     // Apply color tags to encoder
-    apply_color_tags_to_encoder(&mut encoder, &pipeline.output.color_tags, &pipeline.target_log)?;
+    apply_color_tags_to_encoder(
+        &mut encoder,
+        &pipeline.output.color_tags,
+        &pipeline.target_log,
+    )?;
 
     // Set codec-specific options
     if let Some(priv_data) = encoder.priv_data() {
         // Profile
-        priv_data.set("profile", pipeline.output.profile.as_str())
+        priv_data
+            .set("profile", pipeline.output.profile.as_str())
             .map_err(|e| LogConvertError::Pipeline(format!("Failed to set profile: {}", e)))?;
     }
 
-    encoder.open()
+    encoder
+        .open()
         .map_err(|e| LogConvertError::Pipeline(format!("Failed to open encoder: {}", e)))?;
 
     // Add stream to output
@@ -465,8 +513,11 @@ fn apply_color_tags_to_encoder(
 ) -> Result<()> {
     // Set color primaries
     if let Some(primaries) = color_tags.primaries {
-        encoder.set_color_primaries(ffmpeg_next::ColorPrimaries::from(primaries))
-            .map_err(|e| LogConvertError::Pipeline(format!("Failed to set color primaries: {}", e)))?;
+        encoder
+            .set_color_primaries(ffmpeg_next::ColorPrimaries::from(primaries))
+            .map_err(|e| {
+                LogConvertError::Pipeline(format!("Failed to set color primaries: {}", e))
+            })?;
     } else {
         // Set default based on target log format
         let default_primaries = match target_log {
@@ -482,19 +533,25 @@ fn apply_color_tags_to_encoder(
             crate::color::LogFormat::CLog3 | crate::color::LogFormat::CLog2 => {
                 ffmpeg_next::ColorPrimaries::BT2020
             }
-            crate::color::LogFormat::Rec709 => {
-                ffmpeg_next::ColorPrimaries::BT709
-            }
+            crate::color::LogFormat::Rec709 => ffmpeg_next::ColorPrimaries::BT709,
             _ => ffmpeg_next::ColorPrimaries::BT709,
         };
-        encoder.set_color_primaries(default_primaries)
-            .map_err(|e| LogConvertError::Pipeline(format!("Failed to set color primaries: {}", e)))?;
+        encoder
+            .set_color_primaries(default_primaries)
+            .map_err(|e| {
+                LogConvertError::Pipeline(format!("Failed to set color primaries: {}", e))
+            })?;
     }
 
     // Set transfer characteristic
     if let Some(transfer) = color_tags.transfer {
-        encoder.set_color_transfer_characteristic(ffmpeg_next::ColorTransferCharacteristic::from(transfer))
-            .map_err(|e| LogConvertError::Pipeline(format!("Failed to set transfer characteristic: {}", e)))?;
+        encoder
+            .set_color_transfer_characteristic(ffmpeg_next::ColorTransferCharacteristic::from(
+                transfer,
+            ))
+            .map_err(|e| {
+                LogConvertError::Pipeline(format!("Failed to set transfer characteristic: {}", e))
+            })?;
     } else {
         // Set default based on target log format
         let default_transfer = match target_log {
@@ -510,14 +567,20 @@ fn apply_color_tags_to_encoder(
             crate::color::LogFormat::Linear => ffmpeg_next::ColorTransferCharacteristic::Linear,
             _ => ffmpeg_next::ColorTransferCharacteristic::BT709,
         };
-        encoder.set_color_transfer_characteristic(default_transfer)
-            .map_err(|e| LogConvertError::Pipeline(format!("Failed to set transfer characteristic: {}", e)))?;
+        encoder
+            .set_color_transfer_characteristic(default_transfer)
+            .map_err(|e| {
+                LogConvertError::Pipeline(format!("Failed to set transfer characteristic: {}", e))
+            })?;
     }
 
     // Set matrix coefficients
     if let Some(matrix) = color_tags.matrix {
-        encoder.set_color_space(ffmpeg_next::ColorSpace::from(matrix))
-            .map_err(|e| LogConvertError::Pipeline(format!("Failed to set matrix coefficients: {}", e)))?;
+        encoder
+            .set_color_space(ffmpeg_next::ColorSpace::from(matrix))
+            .map_err(|e| {
+                LogConvertError::Pipeline(format!("Failed to set matrix coefficients: {}", e))
+            })?;
     } else {
         // Set default based on target log format
         let default_matrix = match target_log {
@@ -533,13 +596,12 @@ fn apply_color_tags_to_encoder(
             crate::color::LogFormat::CLog3 | crate::color::LogFormat::CLog2 => {
                 ffmpeg_next::ColorSpace::BT2020NC
             }
-            crate::color::LogFormat::Rec709 => {
-                ffmpeg_next::ColorSpace::BT709
-            }
+            crate::color::LogFormat::Rec709 => ffmpeg_next::ColorSpace::BT709,
             _ => ffmpeg_next::ColorSpace::BT709,
         };
-        encoder.set_color_space(default_matrix)
-            .map_err(|e| LogConvertError::Pipeline(format!("Failed to set matrix coefficients: {}", e)))?;
+        encoder.set_color_space(default_matrix).map_err(|e| {
+            LogConvertError::Pipeline(format!("Failed to set matrix coefficients: {}", e))
+        })?;
     }
 
     Ok(())
@@ -555,7 +617,8 @@ fn create_scaler(decoder: &Context, encoder: &Context) -> Result<SwsContext> {
         encoder.width(),
         encoder.height(),
         Flags::BILINEAR,
-    ).map_err(|e| LogConvertError::Pipeline(format!("Failed to create scaler: {}", e)))?;
+    )
+    .map_err(|e| LogConvertError::Pipeline(format!("Failed to create scaler: {}", e)))?;
 
     Ok(sws)
 }
@@ -564,7 +627,8 @@ fn create_scaler(decoder: &Context, encoder: &Context) -> Result<SwsContext> {
 fn convert_frame_to_f32(frame: &VideoFrame, scaler: &mut SwsContext) -> Result<VideoFrameData> {
     // Scale frame to target format
     let mut scaled_frame = VideoFrameMut::empty();
-    scaler.run(frame, &mut scaled_frame)
+    scaler
+        .run(frame, &mut scaled_frame)
         .map_err(|e| LogConvertError::Pipeline(format!("Failed to scale frame: {}", e)))?;
 
     // Extract planar data
@@ -607,15 +671,13 @@ fn convert_frame_to_f32(frame: &VideoFrame, scaler: &mut SwsContext) -> Result<V
             ffmpeg_next::format::Pixel::YUV420P10BE
             | ffmpeg_next::format::Pixel::YUV422P10BE
             | ffmpeg_next::format::Pixel::YUV444P10BE
-            | ffmpeg_next::format::Pixel::GBRP10BE => {
-                plane_data
-                    .chunks_exact(2)
-                    .map(|chunk| {
-                        let val = u16::from_be_bytes([chunk[0], chunk[1]]) as f32;
-                        val / 1023.0
-                    })
-                    .collect()
-            }
+            | ffmpeg_next::format::Pixel::GBRP10BE => plane_data
+                .chunks_exact(2)
+                .map(|chunk| {
+                    let val = u16::from_be_bytes([chunk[0], chunk[1]]) as f32;
+                    val / 1023.0
+                })
+                .collect(),
             // 12-bit packed
             ffmpeg_next::format::Pixel::YUV420P12LE
             | ffmpeg_next::format::Pixel::YUV422P12LE
@@ -667,7 +729,10 @@ fn convert_frame_to_f32(frame: &VideoFrame, scaler: &mut SwsContext) -> Result<V
 }
 
 /// Process frame with color transforms
-fn process_frame(mut frame: VideoFrameData, pipeline: &ConversionPipeline) -> Result<VideoFrameData> {
+fn process_frame(
+    mut frame: VideoFrameData,
+    pipeline: &ConversionPipeline,
+) -> Result<VideoFrameData> {
     // Get input log format from probe (we need to pass this in or detect it)
     // For now, we'll use the target_log as a hint for input log format
     // In a full implementation, this would come from probe() metadata
@@ -724,7 +789,10 @@ fn process_frame(mut frame: VideoFrameData, pipeline: &ConversionPipeline) -> Re
 }
 
 /// Detect input log format from frame metadata or pipeline config
-fn detect_input_log_format(frame: &VideoFrameData, pipeline: &ConversionPipeline) -> Option<crate::color::LogFormat> {
+fn detect_input_log_format(
+    frame: &VideoFrameData,
+    pipeline: &ConversionPipeline,
+) -> Option<crate::color::LogFormat> {
     // First check if input_log is explicitly provided in the pipeline config
     if let Some(input_log) = pipeline.input_log {
         return Some(input_log);
@@ -737,7 +805,10 @@ fn detect_input_log_format(frame: &VideoFrameData, pipeline: &ConversionPipeline
 }
 
 /// Convert from log format to linear
-fn log_to_linear(mut frame: VideoFrameData, input_log: crate::color::LogFormat) -> Result<VideoFrameData> {
+fn log_to_linear(
+    mut frame: VideoFrameData,
+    input_log: crate::color::LogFormat,
+) -> Result<VideoFrameData> {
     let width = frame.width as usize;
     let height = frame.height as usize;
 
@@ -764,7 +835,10 @@ fn log_to_linear(mut frame: VideoFrameData, input_log: crate::color::LogFormat) 
 }
 
 /// Convert from linear to target log format
-fn linear_to_log(mut frame: VideoFrameData, target_log: crate::color::LogFormat) -> Result<VideoFrameData> {
+fn linear_to_log(
+    mut frame: VideoFrameData,
+    target_log: crate::color::LogFormat,
+) -> Result<VideoFrameData> {
     let width = frame.width as usize;
     let height = frame.height as usize;
 
@@ -815,8 +889,8 @@ fn apply_lut(frame: &VideoFrameData, lut: &crate::lut::Lut3D) -> Result<VideoFra
 
 /// Convert f32 planar to FFmpeg frame
 fn convert_f32_to_frame(frame: VideoFrameData, encoder: &Context) -> Result<VideoFrame> {
-    use ffmpeg_next::frame::Video as VideoFrameMut;
     use ffmpeg_next::format::Pixel;
+    use ffmpeg_next::frame::Video as VideoFrameMut;
 
     // Get target pixel format from encoder
     let target_format = encoder.format();
@@ -824,8 +898,9 @@ fn convert_f32_to_frame(frame: VideoFrameData, encoder: &Context) -> Result<Vide
     let height = frame.height;
 
     // Allocate output frame
-    let mut out_frame = VideoFrameMut::new(target_format, width, height)
-        .map_err(|e| LogConvertError::Pipeline(format!("Failed to allocate output frame: {}", e)))?;
+    let mut out_frame = VideoFrameMut::new(target_format, width, height).map_err(|e| {
+        LogConvertError::Pipeline(format!("Failed to allocate output frame: {}", e))
+    })?;
 
     // Convert based on target pixel format
     match target_format {
@@ -844,7 +919,8 @@ fn convert_f32_to_frame(frame: VideoFrameData, encoder: &Context) -> Result<Vide
         }
         _ => {
             return Err(LogConvertError::Pipeline(format!(
-                "Unsupported output pixel format: {:?}", target_format
+                "Unsupported output pixel format: {:?}",
+                target_format
             )));
         }
     }
@@ -1091,12 +1167,18 @@ fn copy_rgb_planar(
 
 /// Generate output path from input path and pipeline config
 fn generate_output_path(pipeline: &ConversionPipeline, input_path: &Path) -> Result<PathBuf> {
-    let stem = input_path.file_stem()
+    let stem = input_path
+        .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("output");
 
     let ext = pipeline.output.container.extension();
-    let filename = format!("{}_{}.{}", stem, pipeline.target_log.to_string().to_lowercase(), ext);
+    let filename = format!(
+        "{}_{}.{}",
+        stem,
+        pipeline.target_log.to_string().to_lowercase(),
+        ext
+    );
 
     let output_path = if pipeline.output.output_path.is_dir() {
         pipeline.output.output_path.join(filename)
@@ -1116,17 +1198,25 @@ fn preserve_metadata(ictx: &Input, octx: &mut Output) -> Result<()> {
     for (key, value) in input_metadata.iter() {
         // Skip internal FFmpeg metadata keys
         if !key.starts_with("encoder") && !key.starts_with("creation_time") {
-            output_metadata.set(key, value)
-                .map_err(|e| LogConvertError::Pipeline(format!("Failed to set metadata '{}': {}", key, e)))?;
+            output_metadata.set(key, value).map_err(|e| {
+                LogConvertError::Pipeline(format!("Failed to set metadata '{}': {}", key, e))
+            })?;
         }
     }
 
     // Copy chapter information if present
     for chapter in ictx.chapters() {
-        let mut out_chapter = octx.add_chapter(chapter.id(), chapter.time_base(), chapter.start(), chapter.end())
+        let mut out_chapter = octx
+            .add_chapter(
+                chapter.id(),
+                chapter.time_base(),
+                chapter.start(),
+                chapter.end(),
+            )
             .map_err(|e| LogConvertError::Pipeline(format!("Failed to add chapter: {}", e)))?;
-        out_chapter.set_metadata(chapter.metadata())
-            .map_err(|e| LogConvertError::Pipeline(format!("Failed to set chapter metadata: {}", e)))?;
+        out_chapter.set_metadata(chapter.metadata()).map_err(|e| {
+            LogConvertError::Pipeline(format!("Failed to set chapter metadata: {}", e))
+        })?;
     }
 
     // Copy side data (timecode, etc.) from video stream

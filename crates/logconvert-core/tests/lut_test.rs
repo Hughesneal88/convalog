@@ -1,8 +1,8 @@
 //! Tests for 3D LUT parsing and interpolation
 
-use logconvert_core::lut::{Lut3D, Lut1D, bake_luts, GradeParams};
-use logconvert_core::lut_parser::{parse_cube, parse_3dl};
 use logconvert_core::error::LogConvertError;
+use logconvert_core::lut::{bake_luts, GradeParams, Lut1D, Lut3D};
+use logconvert_core::lut_parser::{parse_3dl, parse_cube};
 
 #[test]
 fn test_parse_cube_and_interpolate() {
@@ -76,7 +76,12 @@ fn test_tetrahedral_interpolation_accuracy() {
     for point in test_points {
         let out = lut.interpolate(point);
         for i in 0..3 {
-            assert!((out[i] - point[i]).abs() < 0.001, "Point {:?} failed: got {:?}", point, out);
+            assert!(
+                (out[i] - point[i]).abs() < 0.001,
+                "Point {:?} failed: got {:?}",
+                point,
+                out
+            );
         }
     }
 }

@@ -98,7 +98,11 @@ impl From<CliContainer> for core::pipeline::Container {
 
 /// Main CLI arguments
 #[derive(Parser, Debug)]
-#[command(name = "logconvert", version, about = "LogConvert - Video log conversion tool")]
+#[command(
+    name = "logconvert",
+    version,
+    about = "LogConvert - Video log conversion tool"
+)]
 pub struct Args {
     #[command(subcommand)]
     pub command: Commands,
@@ -237,7 +241,20 @@ impl Commands {
                 from_log,
                 preserve_metadata,
             } => {
-                convert_command(input, to_log, lut, grade, output, codec, container, bit_depth, overwrite, from_log, preserve_metadata).await
+                convert_command(
+                    input,
+                    to_log,
+                    lut,
+                    grade,
+                    output,
+                    codec,
+                    container,
+                    bit_depth,
+                    overwrite,
+                    from_log,
+                    preserve_metadata,
+                )
+                .await
             }
             Commands::Batch {
                 inputs,
@@ -248,20 +265,19 @@ impl Commands {
                 container,
                 bit_depth,
             } => {
-                batch_command(inputs, to_log, preset, output_dir, codec, container, bit_depth).await
+                batch_command(
+                    inputs, to_log, preset, output_dir, codec, container, bit_depth,
+                )
+                .await
             }
-            Commands::Probe { input, json } => {
-                probe_command(input, json).await
-            }
+            Commands::Probe { input, json } => probe_command(input, json).await,
             Commands::LutBake {
                 grade,
                 lut,
                 intensity,
                 grid_size,
                 output,
-            } => {
-                lut_bake_command(grade, lut, intensity, grid_size, output).await
-            }
+            } => lut_bake_command(grade, lut, intensity, grid_size, output).await,
         }
     }
 }
@@ -274,22 +290,30 @@ fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()
     // Validate lift/gamma/gain/offset ranges (should be reasonable values)
     for &val in &primary.lift {
         if val < -1.0 || val > 1.0 {
-            return Err(anyhow::anyhow!("Primary lift values must be between -1.0 and 1.0"));
+            return Err(anyhow::anyhow!(
+                "Primary lift values must be between -1.0 and 1.0"
+            ));
         }
     }
     for &val in &primary.gamma {
         if val <= 0.0 || val > 10.0 {
-            return Err(anyhow::anyhow!("Primary gamma values must be positive and reasonable"));
+            return Err(anyhow::anyhow!(
+                "Primary gamma values must be positive and reasonable"
+            ));
         }
     }
     for &val in &primary.gain {
         if val < 0.0 || val > 10.0 {
-            return Err(anyhow::anyhow!("Primary gain values must be non-negative and reasonable"));
+            return Err(anyhow::anyhow!(
+                "Primary gain values must be non-negative and reasonable"
+            ));
         }
     }
     for &val in &primary.offset {
         if val < -1.0 || val > 1.0 {
-            return Err(anyhow::anyhow!("Primary offset values must be between -1.0 and 1.0"));
+            return Err(anyhow::anyhow!(
+                "Primary offset values must be between -1.0 and 1.0"
+            ));
         }
     }
 
@@ -303,7 +327,9 @@ fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()
 
     // Validate saturation
     if params.primary.saturation < 0.0 || params.primary.saturation > 10.0 {
-        return Err(anyhow::anyhow!("Saturation must be non-negative and reasonable"));
+        return Err(anyhow::anyhow!(
+            "Saturation must be non-negative and reasonable"
+        ));
     }
 
     // Validate temperature/tint (reasonable ranges)
@@ -320,12 +346,18 @@ fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()
             return Err(anyhow::anyhow!("{} curve cannot be empty", name));
         }
         if curve.len() < 2 {
-            return Err(anyhow::anyhow!("{} curve must have at least 2 points", name));
+            return Err(anyhow::anyhow!(
+                "{} curve must have at least 2 points",
+                name
+            ));
         }
         // Check x values are sorted
         for i in 1..curve.len() {
-            if curve[i][0] <= curve[i-1][0] {
-                return Err(anyhow::anyhow!("{} curve x values must be strictly increasing", name));
+            if curve[i][0] <= curve[i - 1][0] {
+                return Err(anyhow::anyhow!(
+                    "{} curve x values must be strictly increasing",
+                    name
+                ));
             }
         }
         // Check y values are in reasonable range
@@ -334,7 +366,10 @@ fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()
                 return Err(anyhow::anyhow!("{} curve x values must be in [0, 1]", name));
             }
             if point[1] < -1.0 || point[1] > 2.0 {
-                return Err(anyhow::anyhow!("{} curve y values must be in reasonable range", name));
+                return Err(anyhow::anyhow!(
+                    "{} curve y values must be in reasonable range",
+                    name
+                ));
             }
         }
         Ok(())
@@ -352,31 +387,58 @@ fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()
     // Validate qualifiers
     for (i, qualifier) in params.qualifiers.iter().enumerate() {
         if qualifier.hue_center < 0.0 || qualifier.hue_center >= 360.0 {
-            return Err(anyhow::anyhow!("Qualifier {}: hue_center must be in [0, 360)", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: hue_center must be in [0, 360)",
+                i
+            ));
         }
         if qualifier.hue_width <= 0.0 || qualifier.hue_width > 360.0 {
-            return Err(anyhow::anyhow!("Qualifier {}: hue_width must be in (0, 360]", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: hue_width must be in (0, 360]",
+                i
+            ));
         }
         if qualifier.saturation_min < 0.0 || qualifier.saturation_min > 1.0 {
-            return Err(anyhow::anyhow!("Qualifier {}: saturation_min must be in [0, 1]", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: saturation_min must be in [0, 1]",
+                i
+            ));
         }
         if qualifier.saturation_max < 0.0 || qualifier.saturation_max > 1.0 {
-            return Err(anyhow::anyhow!("Qualifier {}: saturation_max must be in [0, 1]", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: saturation_max must be in [0, 1]",
+                i
+            ));
         }
         if qualifier.saturation_min > qualifier.saturation_max {
-            return Err(anyhow::anyhow!("Qualifier {}: saturation_min must be <= saturation_max", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: saturation_min must be <= saturation_max",
+                i
+            ));
         }
         if qualifier.luma_min < 0.0 || qualifier.luma_min > 1.0 {
-            return Err(anyhow::anyhow!("Qualifier {}: luma_min must be in [0, 1]", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: luma_min must be in [0, 1]",
+                i
+            ));
         }
         if qualifier.luma_max < 0.0 || qualifier.luma_max > 1.0 {
-            return Err(anyhow::anyhow!("Qualifier {}: luma_max must be in [0, 1]", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: luma_max must be in [0, 1]",
+                i
+            ));
         }
         if qualifier.luma_min > qualifier.luma_max {
-            return Err(anyhow::anyhow!("Qualifier {}: luma_min must be <= luma_max", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: luma_min must be <= luma_max",
+                i
+            ));
         }
         if qualifier.softness < 0.0 || qualifier.softness > 100.0 {
-            return Err(anyhow::anyhow!("Qualifier {}: softness must be non-negative and reasonable", i));
+            return Err(anyhow::anyhow!(
+                "Qualifier {}: softness must be non-negative and reasonable",
+                i
+            ));
         }
     }
 
@@ -386,13 +448,19 @@ fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()
         return Err(anyhow::anyhow!("Creative lut_blend must be in [0, 1]"));
     }
     if creative.halation < 0.0 || creative.halation > 10.0 {
-        return Err(anyhow::anyhow!("Creative halation must be non-negative and reasonable"));
+        return Err(anyhow::anyhow!(
+            "Creative halation must be non-negative and reasonable"
+        ));
     }
     if creative.grain < 0.0 || creative.grain > 10.0 {
-        return Err(anyhow::anyhow!("Creative grain must be non-negative and reasonable"));
+        return Err(anyhow::anyhow!(
+            "Creative grain must be non-negative and reasonable"
+        ));
     }
     if creative.gate_weave < 0.0 || creative.gate_weave > 10.0 {
-        return Err(anyhow::anyhow!("Creative gate_weave must be non-negative and reasonable"));
+        return Err(anyhow::anyhow!(
+            "Creative gate_weave must be non-negative and reasonable"
+        ));
     }
     if creative.vignette < 0.0 || creative.vignette > 1.0 {
         return Err(anyhow::anyhow!("Creative vignette must be in [0, 1]"));
@@ -403,7 +471,7 @@ fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()
 
 /// Create ColorConfig for a target log format
 fn color_config_for_log_format(log_format: CliLogFormat) -> core::color::ColorConfig {
-    use crate::core::color::{LogFormat, ColorConfig, CurveParams};
+    use crate::core::color::{ColorConfig, CurveParams, LogFormat};
     let log_fmt: LogFormat = log_format.into();
 
     // Get the matrix for the target log format
@@ -415,10 +483,7 @@ fn color_config_for_log_format(log_format: CliLogFormat) -> core::color::ColorCo
         coefficients: None,
     };
 
-    core::color::ColorConfig::Custom {
-        matrix,
-        curve,
-    }
+    core::color::ColorConfig::Custom { matrix, curve }
 }
 
 /// Convert a single video file
@@ -435,9 +500,10 @@ async fn convert_command(
     from_log: Option<CliLogFormat>,
     preserve_metadata: bool,
 ) -> anyhow::Result<()> {
-    let luts: Vec<core::lut::Lut3D> = lut.iter()
-    .map(|lut_path| core::lut_parser::parse_cube(&std::fs::read(lut_path)?))
-    .collect::<Result<Vec<_>, _>>()?;
+    let luts: Vec<core::lut::Lut3D> = lut
+        .iter()
+        .map(|lut_path| core::lut_parser::parse_cube(&std::fs::read(lut_path)?))
+        .collect::<Result<Vec<_>, _>>()?;
 
     let grade_params = if let Some(grade_path) = grade {
         let content = std::fs::read_to_string(&grade_path)?;
@@ -469,16 +535,26 @@ async fn convert_command(
     };
 
     let pb = ProgressBar::new_spinner();
-    pb.set_style(ProgressStyle::default_spinner()
-        .template("{spinner:.green} {msg}")
-        .unwrap()
-        .tick_strings(&["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]));
-    pb.set_message(format!("Converting {} to {}...", input.display(), output.display()));
+    pb.set_style(
+        ProgressStyle::default_spinner()
+            .template("{spinner:.green} {msg}")
+            .unwrap()
+            .tick_strings(&["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]),
+    );
+    pb.set_message(format!(
+        "Converting {} to {}...",
+        input.display(),
+        output.display()
+    ));
     pb.enable_steady_tick(Duration::from_millis(100));
 
     let result = core::pipeline::convert(pipeline)?;
 
-    pb.finish_with_message(format!("Done! Output: {} ({} frames)", result.path.display(), result.frames_processed));
+    pb.finish_with_message(format!(
+        "Done! Output: {} ({} frames)",
+        result.path.display(),
+        result.frames_processed
+    ));
     Ok(())
 }
 
@@ -493,16 +569,21 @@ async fn batch_command(
     bit_depth: u8,
 ) -> anyhow::Result<()> {
     let pb = ProgressBar::new(inputs.len() as u64);
-    pb.set_style(ProgressStyle::default_bar()
-        .template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {pos}/{len} ({eta})")
-        .unwrap()
-        .progress_chars("#>-"));
+    pb.set_style(
+        ProgressStyle::default_bar()
+            .template(
+                "{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {pos}/{len} ({eta})",
+            )
+            .unwrap()
+            .progress_chars("#>-"),
+    );
 
     pb.set_message("Batch converting...");
 
     for (i, input) in inputs.iter().enumerate() {
         pb.inc(1);
-        let stem = input.file_stem()
+        let stem = input
+            .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("output");
         let ext = if let Some(ref dir) = output_dir {
@@ -511,7 +592,9 @@ async fn batch_command(
             input.extension().and_then(|s| s.to_str()).unwrap_or("mov")
         };
 
-        let output = output_dir.as_ref().map(|d| d.join(format!("{}.{}", stem, ext)))
+        let output = output_dir
+            .as_ref()
+            .map(|d| d.join(format!("{}.{}", stem, ext)))
             .unwrap_or_else(|| input.with_file_name(format!("{}_{}.{}", stem, "converted", ext)));
 
         let pipeline = core::pipeline::ConversionPipeline {
@@ -534,7 +617,11 @@ async fn batch_command(
 
         match core::pipeline::convert(pipeline) {
             Ok(result) => {
-                pb.println(format!("  -> {} ({} frames)", result.path.display(), result.frames_processed));
+                pb.println(format!(
+                    "  -> {} ({} frames)",
+                    result.path.display(),
+                    result.frames_processed
+                ));
             }
             Err(e) => {
                 pb.println(format!("  -> ERROR: {}", e));
@@ -583,20 +670,27 @@ async fn lut_bake_command(
     grid_size: u32,
     output: PathBuf,
 ) -> anyhow::Result<()> {
-    println!("Baking LUT with grid size {} to {}", grid_size, output.display());
+    println!(
+        "Baking LUT with grid size {} to {}",
+        grid_size,
+        output.display()
+    );
 
     // Parse the grade parameters
     let grade_content = std::fs::read_to_string(&grade)?;
     let grade_params: core::grade::GradeParams = serde_json::from_str(&grade_content)?;
 
     // Parse the LUT files
-    let luts: Vec<core::lut::Lut3D> = lut.iter()
+    let luts: Vec<core::lut::Lut3D> = lut
+        .iter()
         .map(|lut_path| core::lut_parser::parse_cube(&std::fs::read(lut_path)?))
         .collect::<Result<Vec<_>, _>>()?;
 
     // Check that intensity matches number of LUTs
     if !intensity.is_empty() && intensity.len() != luts.len() {
-        return Err(anyhow::anyhow!("Number of intensity values must match number of LUTs"));
+        return Err(anyhow::anyhow!(
+            "Number of intensity values must match number of LUTs"
+        ));
     }
 
     // Default intensity to 1.0 if not provided
@@ -607,7 +701,8 @@ async fn lut_bake_command(
     };
 
     // Create LutLayer objects with intensity
-    let layers: Vec<core::lut::LutLayer> = luts.into_iter()
+    let layers: Vec<core::lut::LutLayer> = luts
+        .into_iter()
         .zip(intensities.into_iter())
         .map(|(lut, intensity)| core::lut::LutLayer {
             lut,
@@ -617,7 +712,11 @@ async fn lut_bake_command(
         .collect();
 
     // Bake the LUTs
-    let baked_lut = core::lut::bake_luts(&core::lut::Lut3D::identity(grid_size), &grade_params, &layers)?;
+    let baked_lut = core::lut::bake_luts(
+        &core::lut::Lut3D::identity(grid_size),
+        &grade_params,
+        &layers,
+    )?;
 
     // Export the baked LUT
     let cube_data = core::lut_parser::to_cube(&baked_lut);

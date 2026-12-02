@@ -76,11 +76,7 @@ impl Default for CurveParams {
 // ============================================================================
 
 /// Identity matrix
-pub const IDENTITY_MATRIX: [[f32; 3]; 3] = [
-    [1.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0],
-    [0.0, 0.0, 1.0],
-];
+pub const IDENTITY_MATRIX: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 /// Rec.709 to linear (BT.709 primaries to linear)
 pub const REC709_TO_LINEAR: [[f32; 3]; 3] = [

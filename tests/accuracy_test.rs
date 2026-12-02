@@ -3,16 +3,16 @@
 //! This module implements comprehensive color accuracy validation against
 //! DaVinci Resolve reference frames using SSIM, delta-E, and other metrics.
 
+use image::{ImageBuffer, Rgb};
 use logconvert_core::{
-    pipeline::{ConversionPipeline, ConversionResult, VideoInput, OutputConfig, ColorConfig},
-    color::{LogFormat, ColorConfig, CurveParams},
-    lut::Lut3D,
+    color::{ColorConfig, CurveParams, LogFormat},
     grade::GradeParams,
+    lut::Lut3D,
+    pipeline::{ColorConfig, ConversionPipeline, ConversionResult, OutputConfig, VideoInput},
 };
 use std::path::Path;
-use std::sync::Arc;
-use image::{ImageBuffer, Rgb};
 use std::path::Path;
+use std::sync::Arc;
 
 /// Frame comparison result with multiple metrics
 #[derive(Debug, Clone)]
@@ -75,19 +75,26 @@ impl Default for FrameTolerance {
 }
 
 /// Load reference frame from file
-fn load_reference_frame(path: &Path) -> Result<ImageBuffer<Rgb<f32>, Vec<f32>>, Box<dyn std::error::Error>> {
+fn load_reference_frame(
+    path: &Path,
+) -> Result<ImageBuffer<Rgb<f32>, Vec<f32>>, Box<dyn std::error::Error>> {
     let img = image::open(path)?;
     let rgb32f = img.to_rgb32f();
     Ok(rgb32f)
 }
 
 /// Load test input frame
-fn load_test_frame(path: &Path) -> Result<ImageBuffer<Rgb<f32>, Vec<f32>>, Box<dyn std::error::Error>> {
+fn load_test_frame(
+    path: &Path,
+) -> Result<ImageBuffer<Rgb<f32>, Vec<f32>>, Box<dyn std::error::Error>> {
     load_reference_frame(path)
 }
 
 /// Calculate SSIM between two images
-fn calculate_ssim(img1: &ImageBuffer<Rgb<f32>, Vec<f32>>, img2: &ImageBuffer<Rgb<f32>, Vec<f32>>) -> f32 {
+fn calculate_ssim(
+    img1: &ImageBuffer<Rgb<f32>, Vec<f32>>,
+    img2: &ImageBuffer<Rgb<f32>, Vec<f32>>,
+) -> f32 {
     // SSIM implementation based on Wang et al.
     // Simplified version for RGB images
     let (width, height) = img1.dimensions();
@@ -142,8 +149,16 @@ fn delta_e_2000(lab1: [f32; 3], lab2: [f32; 3]) -> f32 {
     let c2 = (a2 * a2 + b2 * b2).sqrt();
     let delta_c = c2 - c1;
 
-    let h1 = if a1 == 0.0 && b1 == 0.0 { 0.0 } else { b1.atan2(a1) };
-    let h2 = if a2 == 0.0 && b2 == 0.0 { 0.0 } else { b2.atan2(a2) };
+    let h1 = if a1 == 0.0 && b1 == 0.0 {
+        0.0
+    } else {
+        b1.atan2(a1)
+    };
+    let h2 = if a2 == 0.0 && b2 == 0.0 {
+        0.0
+    } else {
+        b2.atan2(a2)
+    };
 
     let delta_h = if (h1 - h2).abs() > std::f32::consts::PI {
         (h1 - h2).abs() - 2.0 * std::f32::consts::PI
@@ -221,7 +236,8 @@ pub fn compare_frames(
 
             // SSIM (luminance only for speed)
             let ref_luma = 0.2126 * ref_pixel[0] + 0.7152 * ref_pixel[1] + 0.0722 * ref_pixel[2];
-            let test_luma = 0.2126 * test_pixel[0] + 0.7152 * test_pixel[1] + 0.0722 * test_pixel[2];
+            let test_luma =
+                0.2126 * test_pixel[0] + 0.7152 * test_pixel[1] + 0.0722 * test_pixel[2];
             // Simplified SSIM contribution
             let luma_diff = (ref_luma - test_luma).abs();
             ssim_sum += 1.0 - luma_diff.min(1.0);
@@ -236,21 +252,29 @@ pub fn compare_frames(
             delta_e_sum += delta_e;
 
             // Max error
-            let max_pixel_error = ref_rgb.iter().zip(test_rgb.iter())
+            let max_pixel_error = ref_rgb
+                .iter()
+                .zip(test_rgb.iter())
                 .map(|(r, t)| (r - t).abs())
                 .fold(0.0, f32::max);
             max_error = max_error.max(max_pixel_error);
 
             // Mean error
-            let mean_error = ref_rgb.iter().zip(test_rgb.iter())
+            let mean_error = ref_rgb
+                .iter()
+                .zip(test_rgb.iter())
                 .map(|(r, t)| (r - t).abs())
-                .sum::<f32>() / 3.0;
+                .sum::<f32>()
+                / 3.0;
             error_sum += mean_error;
 
             // MSE
-            let mse = ref_rgb.iter().zip(test_rgb.iter())
+            let mse = ref_rgb
+                .iter()
+                .zip(test_rgb.iter())
                 .map(|(r, t)| (r - t).powi(2))
-                .sum::<f32>() / 3.0;
+                .sum::<f32>()
+                / 3.0;
             mse_sum += mse;
         }
     }
@@ -260,7 +284,11 @@ pub fn compare_frames(
     let mean_error = error_sum / pixel_count;
     let rmse = (mse_sum / pixel_count).sqrt();
     let max_err = max_error;
-    let psnr = if mse_sum > 0.0 { 20.0 * (1.0 / (mse_sum / pixel_count)).log10() } else { 100.0 };
+    let psnr = if mse_sum > 0.0 {
+        20.0 * (1.0 / (mse_sum / pixel_count)).log10()
+    } else {
+        100.0
+    };
 
     FrameComparisonResult {
         ssim,
@@ -329,7 +357,9 @@ async fn run_golden_master_test(
 
     // Build conversion pipeline
     let pipeline = ConversionPipeline {
-        input: VideoInput::File(format!("test_assets/{}", test_format.input_log.to_lowercase()).into()),
+        input: VideoInput::File(
+            format!("test_assets/{}", test_format.input_log.to_lowercase()).into(),
+        ),
         target_log: LogFormat::from_str(&test_format.target_log).unwrap_or(LogFormat::LogC3),
         color_config: ColorConfig::Custom {
             matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
@@ -347,9 +377,10 @@ async fn run_golden_master_test(
     let output_frame = load_test_frame(&output.path)?;
 
     // Load reference frame
-    let reference_frame = load_reference_frame(&Path::new(&format!("{}/{}",
-        "tests/golden_master/reference_frames",
-        test_format.reference_frame)))?;
+    let reference_frame = load_reference_frame(&Path::new(&format!(
+        "{}/{}",
+        "tests/golden_master/reference_frames", test_format.reference_frame
+    )))?;
 
     // Compare
     let result = compare_frames(&reference_frame, &output_frame);
@@ -393,7 +424,9 @@ fn verify_tolerance(result: &FrameComparisonResult, tolerance: &FrameTolerance) 
 }
 
 /// Main test runner for golden master tests
-pub async fn run_golden_master_tests(config: GoldenMasterTestConfig) -> Result<TestReport, Box<dyn std::error::Error>> {
+pub async fn run_golden_master_tests(
+    config: GoldenMasterTestConfig,
+) -> Result<TestReport, Box<dyn std::error::Error>> {
     let mut report = TestReport {
         total_tests: config.test_formats.len(),
         passed: 0,
@@ -475,9 +508,8 @@ mod tests {
 
     #[test]
     fn test_ssim_identical_images() {
-        let img1 = ImageBuffer::from_fn(10, 10, |x, y| {
-            Rgb([x as f32 / 10.0, y as f32 / 10.0, 0.5])
-        });
+        let img1 =
+            ImageBuffer::from_fn(10, 10, |x, y| Rgb([x as f32 / 10.0, y as f32 / 10.0, 0.5]));
         let img2 = img1.clone();
         let result = compare_frames(&img1, &img2);
         assert!((result.ssim - 1.0).abs() < 0.001);
@@ -526,9 +558,7 @@ mod tests {
 
     #[test]
     fn test_compare_frames_identical() {
-        let img = ImageBuffer::from_fn(10, 10, |x, y| {
-            Rgb([x as f32 / 10.0, y as f32 / 10.0, 0.5])
-        });
+        let img = ImageBuffer::from_fn(10, 10, |x, y| Rgb([x as f32 / 10.0, y as f32 / 10.0, 0.5]));
         let result = compare_frames(&img, &img);
         assert!((result.ssim - 1.0).abs() < 0.001);
         assert!(result.delta_e < 0.01);

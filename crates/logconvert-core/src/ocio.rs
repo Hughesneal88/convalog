@@ -10,15 +10,13 @@ use std::path::Path;
 /// Output: transformed RGB values
 pub fn apply_ocio_transform(input: &[f32], config: &ColorConfig) -> Result<Vec<f32>> {
     match config {
-        ColorConfig::Aces { version, idt, odt } => {
-            apply_aces_transform(input, *version, idt, odt)
-        }
-        ColorConfig::Ocio { config_path, display, view } => {
-            apply_ocio_config_transform(input, config_path, display, view)
-        }
-        ColorConfig::Custom { matrix, curve } => {
-            apply_custom_transform(input, matrix, curve)
-        }
+        ColorConfig::Aces { version, idt, odt } => apply_aces_transform(input, *version, idt, odt),
+        ColorConfig::Ocio {
+            config_path,
+            display,
+            view,
+        } => apply_ocio_config_transform(input, config_path, display, view),
+        ColorConfig::Custom { matrix, curve } => apply_custom_transform(input, matrix, curve),
     }
 }
 
@@ -73,7 +71,9 @@ fn apply_custom_transform(
     curve: &CurveParams,
 ) -> Result<Vec<f32>> {
     if input.len() % 3 != 0 {
-        return Err(LogConvertError::Ocio("Input must be multiple of 3 (RGB)".to_string()));
+        return Err(LogConvertError::Ocio(
+            "Input must be multiple of 3 (RGB)".to_string(),
+        ));
     }
 
     let mut output = Vec::with_capacity(input.len());
@@ -105,8 +105,9 @@ fn apply_custom_transform(
 fn load_aces_config(config_name: &str) -> Result<ocio::Config> {
     // Try to load from OCIO environment variable first (highest priority)
     if let Ok(config_path) = std::env::var("OCIO") {
-        return ocio::Config::from_file(&config_path)
-            .map_err(|e| LogConvertError::Ocio(format!("Failed to load OCIO config from OCIO env: {}", e)));
+        return ocio::Config::from_file(&config_path).map_err(|e| {
+            LogConvertError::Ocio(format!("Failed to load OCIO config from OCIO env: {}", e))
+        });
     }
 
     // Try platform-specific standard locations
@@ -114,8 +115,9 @@ fn load_aces_config(config_name: &str) -> Result<ocio::Config> {
 
     for path in &common_paths {
         if Path::new(path).exists() {
-            return ocio::Config::from_file(path)
-                .map_err(|e| LogConvertError::Ocio(format!("Failed to load OCIO config from {}: {}", path, e)));
+            return ocio::Config::from_file(path).map_err(|e| {
+                LogConvertError::Ocio(format!("Failed to load OCIO config from {}: {}", path, e))
+            });
         }
     }
 
@@ -134,16 +136,25 @@ fn get_aces_config_paths(config_name: &str) -> Vec<String> {
 
     // macOS
     if let Ok(home) = std::env::var("HOME") {
-        paths.push(format!("{}/Library/ColorSync/Profiles/{}.ocio", home, config_name));
+        paths.push(format!(
+            "{}/Library/ColorSync/Profiles/{}.ocio",
+            home, config_name
+        ));
         paths.push(format!("{}/.config/ocio/{}.ocio", home, config_name));
     }
 
     // Windows
     if let Ok(program_files) = std::env::var("ProgramFiles") {
-        paths.push(format!("{}/OpenColorIO/{}.ocio", program_files, config_name));
+        paths.push(format!(
+            "{}/OpenColorIO/{}.ocio",
+            program_files, config_name
+        ));
     }
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        paths.push(format!("{}/OpenColorIO/{}.ocio", local_app_data, config_name));
+        paths.push(format!(
+            "{}/OpenColorIO/{}.ocio",
+            local_app_data, config_name
+        ));
     }
 
     // Current directory (for development)
@@ -174,7 +185,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     aces2065.set_bit_depth(ocio::BitDepth::F32);
     aces2065.set_is_data(false);
     aces2065.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
-    config.add_color_space(&aces2065).map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES2065-1: {}", e)))?;
+    config
+        .add_color_space(&aces2065)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES2065-1: {}", e)))?;
 
     // ACEScg (AP1) - Working space for CG/VFX
     let mut acescg = ColorSpace::new("ACEScg");
@@ -184,7 +197,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     acescg.set_bit_depth(ocio::BitDepth::F32);
     acescg.set_is_data(false);
     acescg.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
-    config.add_color_space(&acescg).map_err(|e| LogConvertError::Ocio(format!("Failed to add ACEScg: {}", e)))?;
+    config
+        .add_color_space(&acescg)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add ACEScg: {}", e)))?;
 
     // sRGB - Standard display space
     let mut srgb = ColorSpace::new("sRGB");
@@ -194,7 +209,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     srgb.set_bit_depth(ocio::BitDepth::F32);
     srgb.set_is_data(false);
     srgb.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
-    config.add_color_space(&srgb).map_err(|e| LogConvertError::Ocio(format!("Failed to add sRGB: {}", e)))?;
+    config
+        .add_color_space(&srgb)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add sRGB: {}", e)))?;
 
     // Rec.709 - HDTV display space
     let mut rec709 = ColorSpace::new("Rec.709");
@@ -204,7 +221,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     rec709.set_bit_depth(ocio::BitDepth::F32);
     rec709.set_is_data(false);
     rec709.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
-    config.add_color_space(&rec709).map_err(|e| LogConvertError::Ocio(format!("Failed to add Rec.709: {}", e)))?;
+    config
+        .add_color_space(&rec709)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add Rec.709: {}", e)))?;
 
     // Utility - Raw / Linear
     let mut utility_raw = ColorSpace::new("Utility - Raw");
@@ -213,7 +232,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     utility_raw.set_bit_depth(ocio::BitDepth::F32);
     utility_raw.set_is_data(false);
     utility_raw.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
-    config.add_color_space(&utility_raw).map_err(|e| LogConvertError::Ocio(format!("Failed to add Utility - Raw: {}", e)))?;
+    config
+        .add_color_space(&utility_raw)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add Utility - Raw: {}", e)))?;
 
     // ========================================================================
     // Transforms (Matrix transforms between spaces)
@@ -223,75 +244,82 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     let mut ap0_to_ap1 = Transform::new(ocio::TransformType::Matrix);
     ap0_to_ap1.set_direction(TransformDirection::Forward);
     ap0_to_ap1.set_matrix(&[
-        1.4514, -0.2365, -0.2149, 0.0,
-        -0.0765, 1.1762, -0.0997, 0.0,
-        0.0083, -0.0060, 0.9977, 0.0,
+        1.4514, -0.2365, -0.2149, 0.0, -0.0765, 1.1762, -0.0997, 0.0, 0.0083, -0.0060, 0.9977, 0.0,
         0.0, 0.0, 0.0, 1.0,
     ]);
     ap0_to_ap1.set_src("ACES2065-1");
     ap0_to_ap1.set_dst("ACEScg");
-    config.add_transform(&ap0_to_ap1).map_err(|e| LogConvertError::Ocio(format!("Failed to add AP0->AP1: {}", e)))?;
+    config
+        .add_transform(&ap0_to_ap1)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add AP0->AP1: {}", e)))?;
 
     // AP1 (ACEScg) -> AP0 (ACES2065-1) matrix transform
     let mut ap1_to_ap0 = Transform::new(ocio::TransformType::Matrix);
     ap1_to_ap0.set_direction(TransformDirection::Forward);
     ap1_to_ap0.set_matrix(&[
-        0.7120, 0.1574, 0.1306, 0.0,
-        0.0472, 0.8643, 0.0885, 0.0,
-        -0.0060, 0.0052, 1.0008, 0.0,
+        0.7120, 0.1574, 0.1306, 0.0, 0.0472, 0.8643, 0.0885, 0.0, -0.0060, 0.0052, 1.0008, 0.0,
         0.0, 0.0, 0.0, 1.0,
     ]);
     ap1_to_ap0.set_src("ACEScg");
     ap1_to_ap0.set_dst("ACES2065-1");
-    config.add_transform(&ap1_to_ap0).map_err(|e| LogConvertError::Ocio(format!("Failed to add AP1->AP0: {}", e)))?;
+    config
+        .add_transform(&ap1_to_ap0)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add AP1->AP0: {}", e)))?;
 
     // ACES2065-1 -> sRGB (simplified - uses matrix + approximate gamma)
     // For a proper implementation, this would need a full ODT transform
     let mut aces_to_srgb = Transform::new(ocio::TransformType::Matrix);
     aces_to_srgb.set_direction(TransformDirection::Forward);
     aces_to_srgb.set_matrix(&[
-        0.59719, 0.35458, 0.04823, 0.0,
-        0.07600, 0.90834, 0.01566, 0.0,
-        0.02840, 0.13383, 0.83777, 0.0,
-        0.0, 0.0, 0.0, 1.0,
+        0.59719, 0.35458, 0.04823, 0.0, 0.07600, 0.90834, 0.01566, 0.0, 0.02840, 0.13383, 0.83777,
+        0.0, 0.0, 0.0, 0.0, 1.0,
     ]);
     aces_to_srgb.set_src("ACES2065-1");
     aces_to_srgb.set_dst("sRGB");
-    config.add_transform(&aces_to_srgb).map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES->sRGB: {}", e)))?;
+    config
+        .add_transform(&aces_to_srgb)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES->sRGB: {}", e)))?;
 
     // ACES2065-1 -> Rec.709 (simplified)
     let mut aces_to_rec709 = Transform::new(ocio::TransformType::Matrix);
     aces_to_rec709.set_direction(TransformDirection::Forward);
     aces_to_rec709.set_matrix(&[
-        0.59719, 0.35458, 0.04823, 0.0,
-        0.07600, 0.90834, 0.01566, 0.0,
-        0.02840, 0.13383, 0.83777, 0.0,
-        0.0, 0.0, 0.0, 1.0,
+        0.59719, 0.35458, 0.04823, 0.0, 0.07600, 0.90834, 0.01566, 0.0, 0.02840, 0.13383, 0.83777,
+        0.0, 0.0, 0.0, 0.0, 1.0,
     ]);
     aces_to_rec709.set_src("ACES2065-1");
     aces_to_rec709.set_dst("Rec.709");
-    config.add_transform(&aces_to_rec709).map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES->Rec.709: {}", e)))?;
+    config
+        .add_transform(&aces_to_rec709)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES->Rec.709: {}", e)))?;
 
     // Utility - Raw -> ACES2065-1 (identity - assumes input is already AP0)
     let mut raw_to_aces = Transform::new(ocio::TransformType::Matrix);
     raw_to_aces.set_direction(TransformDirection::Forward);
     raw_to_aces.set_matrix(&[
-        1.0, 0.0, 0.0, 0.0,
-        0.0, 1.0, 0.0, 0.0,
-        0.0, 0.0, 1.0, 0.0,
-        0.0, 0.0, 0.0, 1.0,
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
     ]);
     raw_to_aces.set_src("Utility - Raw");
     raw_to_aces.set_dst("ACES2065-1");
-    config.add_transform(&raw_to_aces).map_err(|e| LogConvertError::Ocio(format!("Failed to add Raw->ACES: {}", e)))?;
+    config
+        .add_transform(&raw_to_aces)
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to add Raw->ACES: {}", e)))?;
 
     // ========================================================================
     // Set default roles
     // ========================================================================
-    config.set_role(ocio::Role::SceneLinear, "ACES2065-1").map_err(|e| LogConvertError::Ocio(format!("Failed to set scene_linear role: {}", e)))?;
-    config.set_role(ocio::Role::CompositingLog, "ACEScg").map_err(|e| LogConvertError::Ocio(format!("Failed to set compositing_log role: {}", e)))?;
-    config.set_role(ocio::Role::Data, "Utility - Raw").map_err(|e| LogConvertError::Ocio(format!("Failed to set data role: {}", e)))?;
-    config.set_role(ocio::Role::Default, "ACES2065-1").map_err(|e| LogConvertError::Ocio(format!("Failed to set default role: {}", e)))?;
+    config
+        .set_role(ocio::Role::SceneLinear, "ACES2065-1")
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to set scene_linear role: {}", e)))?;
+    config
+        .set_role(ocio::Role::CompositingLog, "ACEScg")
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to set compositing_log role: {}", e)))?;
+    config
+        .set_role(ocio::Role::Data, "Utility - Raw")
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to set data role: {}", e)))?;
+    config
+        .set_role(ocio::Role::Default, "ACES2065-1")
+        .map_err(|e| LogConvertError::Ocio(format!("Failed to set default role: {}", e)))?;
 
     Ok(config)
 }
@@ -299,7 +327,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
 /// Apply OCIO processor to input data
 fn apply_processor(input: &[f32], processor: &ocio::Processor) -> Result<Vec<f32>> {
     if input.len() % 3 != 0 {
-        return Err(LogConvertError::Ocio("Input must be multiple of 3 (RGB)".to_string()));
+        return Err(LogConvertError::Ocio(
+            "Input must be multiple of 3 (RGB)".to_string(),
+        ));
     }
 
     // OCIO processor expects a flat array
@@ -335,9 +365,13 @@ pub fn get_available_idts(config: &ocio::Config) -> Vec<String> {
         let name = cs.get_name();
         let family = cs.get_family();
         // Check for camera/input roles or families
-        if family == "camera" || family == "input" ||
-           name.contains("IDT") || name.contains("Camera") || name.contains("Input") ||
-           name.contains("Log") {
+        if family == "camera"
+            || family == "input"
+            || name.contains("IDT")
+            || name.contains("Camera")
+            || name.contains("Input")
+            || name.contains("Log")
+        {
             idts.push(name.to_string());
         }
     }
@@ -358,9 +392,15 @@ pub fn get_available_odts(config: &ocio::Config) -> Vec<String> {
         let name = cs.get_name();
         let family = cs.get_family();
         // Check for display/output roles or families
-        if family == "display" || family == "output" ||
-           name.contains("ODT") || name.contains("Display") || name.contains("Output") ||
-           name.contains("sRGB") || name.contains("Rec.") || name.contains("P3") {
+        if family == "display"
+            || family == "output"
+            || name.contains("ODT")
+            || name.contains("Display")
+            || name.contains("Output")
+            || name.contains("sRGB")
+            || name.contains("Rec.")
+            || name.contains("P3")
+        {
             odts.push(name.to_string());
         }
     }
@@ -378,7 +418,7 @@ pub fn get_available_odts(config: &ocio::Config) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::{ColorConfig, CurveParams, LogFormat, AcesVersion};
+    use crate::color::{AcesVersion, ColorConfig, CurveParams, LogFormat};
 
     #[test]
     fn test_apply_custom_transform_identity() {
@@ -404,11 +444,7 @@ mod tests {
     fn test_apply_custom_transform_matrix() {
         let input = vec![1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
         let config = ColorConfig::Custom {
-            matrix: [
-                [0.5, 0.0, 0.0],
-                [0.0, 0.5, 0.0],
-                [0.0, 0.0, 0.5],
-            ],
+            matrix: [[0.5, 0.0, 0.0], [0.0, 0.5, 0.0], [0.0, 0.0, 0.5]],
             curve: CurveParams {
                 log_format: LogFormat::Linear,
                 coefficients: None,

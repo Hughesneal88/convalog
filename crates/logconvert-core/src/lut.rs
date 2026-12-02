@@ -21,12 +21,26 @@ pub struct Lut3D {
 impl Lut3D {
     /// Create a new 3D LUT
     pub fn new(size: u32, data: Vec<[f32; 3]>, domain_min: [f32; 3], domain_max: [f32; 3]) -> Self {
-        assert_eq!(data.len(), (size * size * size) as usize, "Data size must match size^3");
+        assert_eq!(
+            data.len(),
+            (size * size * size) as usize,
+            "Data size must match size^3"
+        );
         // Validate domain: min < max for each component
         for i in 0..3 {
-            assert!(domain_min[i] < domain_max[i], "domain_min[{}] must be < domain_max[{}]", i, i);
+            assert!(
+                domain_min[i] < domain_max[i],
+                "domain_min[{}] must be < domain_max[{}]",
+                i,
+                i
+            );
         }
-        Self { size, data, domain_min, domain_max }
+        Self {
+            size,
+            data,
+            domain_min,
+            domain_max,
+        }
     }
 
     /// Create an identity 3D LUT
@@ -52,7 +66,11 @@ impl Lut3D {
 
     /// Get value at integer coordinates (no interpolation)
     pub fn get(&self, x: u32, y: u32, z: u32) -> [f32; 3] {
-        self.data[self.index(x.clamp(0, self.size - 1), y.clamp(0, self.size - 1), z.clamp(0, self.size - 1))]
+        self.data[self.index(
+            x.clamp(0, self.size - 1),
+            y.clamp(0, self.size - 1),
+            z.clamp(0, self.size - 1),
+        )]
     }
 
     /// Normalize input RGB to [0, 1] range based on domain
@@ -62,7 +80,7 @@ impl Lut3D {
             (rgb[1] - self.domain_min[1]) / (self.domain_max[1] - self.domain_min[1]),
             (rgb[2] - self.domain_min[2]) / (self.domain_max[2] - self.domain_min[2]),
         ]
-    ]
+    }
 
     /// Denormalize output RGB from [0, 1] range based on domain
     fn denormalize(&self, rgb: [f32; 3]) -> [f32; 3] {
@@ -241,7 +259,12 @@ impl Lut1D {
     /// Create a new 1D LUT
     pub fn new(size: u32, data: Vec<f32>, domain_min: [f32; 1], domain_max: [f32; 1]) -> Self {
         assert_eq!(data.len(), size as usize, "Data size must match size");
-        Self { size, data, domain_min, domain_max }
+        Self {
+            size,
+            data,
+            domain_min,
+            domain_max,
+        }
     }
 
     /// Create identity 1D LUT
@@ -290,7 +313,7 @@ pub enum BlendMode {
 }
 
 // Re-export grading types from grade module for LUT baking
-pub use crate::grade::{GradeParams, PrimaryGrade, CurveSet, Qualifier, CreativeGrade};
+pub use crate::grade::{CreativeGrade, CurveSet, GradeParams, PrimaryGrade, Qualifier};
 
 // Helper functions
 fn lerp(a: f32, b: f32, t: f32) -> f32 {

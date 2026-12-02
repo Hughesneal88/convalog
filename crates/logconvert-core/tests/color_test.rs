@@ -1,7 +1,7 @@
 //! Tests for color space types and ACES/OCIO integration
 
-use logconvert_core::{LogFormat, ColorConfig, AcesVersion};
 use logconvert_core::ocio::apply_ocio_transform;
+use logconvert_core::{AcesVersion, ColorConfig, LogFormat};
 
 #[test]
 fn test_log_format_conversion_matrices() {
@@ -16,7 +16,7 @@ fn test_log_format_to_linear_curve() {
     let slog3 = LogFormat::SLog3;
     // Test S-Log3 to linear conversion
     let linear = slog3.to_linear_curve(0.18); // 18% gray
-    // S-Log3: 0.18 maps to ~0.413 in linear (per Sony spec)
+                                              // S-Log3: 0.18 maps to ~0.413 in linear (per Sony spec)
     assert!((linear - 0.413).abs() < 0.01);
 }
 
@@ -111,8 +111,15 @@ fn test_color_config_ocio() {
     };
 
     match config {
-        ColorConfig::Ocio { config_path, display, view } => {
-            assert_eq!(config_path, std::path::PathBuf::from("/path/to/config.ocio"));
+        ColorConfig::Ocio {
+            config_path,
+            display,
+            view,
+        } => {
+            assert_eq!(
+                config_path,
+                std::path::PathBuf::from("/path/to/config.ocio")
+            );
             assert_eq!(display, "sRGB");
             assert_eq!(view, "ACES 1.3");
         }

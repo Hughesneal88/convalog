@@ -338,7 +338,8 @@ pub fn apply_primary(rgb: &[f32; 3], primary: &PrimaryGrade) -> [f32; 3] {
 
     // 7. Temperature/Tint - white balance adjustment
     if primary.temperature != 0.0 || primary.tint != 0.0 {
-        let (r_new, g_new, b_new) = apply_temperature_tint(r, g, b, primary.temperature, primary.tint);
+        let (r_new, g_new, b_new) =
+            apply_temperature_tint(r, g, b, primary.temperature, primary.tint);
         r = r_new;
         g = g_new;
         b = b_new;
@@ -377,7 +378,7 @@ fn apply_temperature_tint(r: f32, g: f32, b: f32, temperature: f32, tint: f32) -
     // Positive temp = warmer = more red, less blue
     // Negative temp = cooler = more blue, less red
     let r_temp = 1.0 + temp_norm * 0.15;
-    let g_temp = 1.0 + temp_norm * 0.05;  // Green slightly affected
+    let g_temp = 1.0 + temp_norm * 0.05; // Green slightly affected
     let b_temp = 1.0 - temp_norm * 0.15;
 
     // Tint adjustment (along green-magenta axis)
@@ -427,10 +428,18 @@ pub fn evaluate_curve(curve: &[[f32; 2]], x: f32) -> f32 {
         }
     }
 
-    let p0 = if segment == 0 { curve[0] } else { curve[segment - 1] };
+    let p0 = if segment == 0 {
+        curve[0]
+    } else {
+        curve[segment - 1]
+    };
     let p1 = curve[segment];
     let p2 = curve[segment + 1];
-    let p3 = if segment + 2 < curve.len() { curve[segment + 2] } else { curve[segment + 1] };
+    let p3 = if segment + 2 < curve.len() {
+        curve[segment + 2]
+    } else {
+        curve[segment + 1]
+    };
 
     // For boundary segments, use a modified Catmull-Rom that avoids
     // the "flat" endpoint behavior by using a symmetric tangent estimate
@@ -443,31 +452,27 @@ pub fn evaluate_curve(curve: &[[f32; 2]], x: f32) -> f32 {
     let y = if segment == 0 {
         // First segment: use p0 = p1 for tangent, but adjust formula
         // This gives a more natural start without the "flat" artifact
-        let p0_adj = [p1[0] - (p2[0] - p1[0]), p1[1]];  // Mirror p2 across p1
-        0.5 * (
-            (2.0 * p1[1]) +
-            (-p0_adj[1] + p2[1]) * t +
-            (2.0 * p0_adj[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t * t +
-            (-p0_adj[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t * t * t
-        )
+        let p0_adj = [p1[0] - (p2[0] - p1[0]), p1[1]]; // Mirror p2 across p1
+        0.5 * ((2.0 * p1[1])
+            + (-p0_adj[1] + p2[1]) * t
+            + (2.0 * p0_adj[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t * t
+            + (-p0_adj[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t * t * t)
     } else if segment + 2 >= curve.len() {
         // Last segment: use p3 = p2 for tangent, but adjust
-        let p3_adj = [p2[0] + (p2[0] - p1[0]), p2[1]];  // Mirror p1 across p2
-        0.5 * (
-            (2.0 * p1[1]) +
-            (-p0[1] + p2[1]) * t +
-            (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3_adj[1]) * t * t +
-            (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3_adj[1]) * t * t * t
-        )
+        let p3_adj = [p2[0] + (p2[0] - p1[0]), p2[1]]; // Mirror p1 across p2
+        0.5 * ((2.0 * p1[1])
+            + (-p0[1] + p2[1]) * t
+            + (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3_adj[1]) * t * t
+            + (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3_adj[1]) * t * t * t)
     } else {
         // Interior segment: standard Catmull-Rom
-        0.5 * (
-            (2.0 * p1[1]) +
-            (-p0[1] + p2[1]) * t +
-            (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t * t +
-            (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t * t * t
-        )
-    }
+        0.5 * ((2.0 * p1[1])
+            + (-p0[1] + p2[1]) * t
+            + (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t * t
+            + (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t * t * t)
+    };
+
+    y
 }
 
 /// Convert RGB to HSL
@@ -647,9 +652,7 @@ mod tests {
 
     #[test]
     fn test_contrast_pivot() {
-        let primary = PrimaryGrade::default()
-            .with_contrast(1.5)
-            .with_pivot(0.5);
+        let primary = PrimaryGrade::default().with_contrast(1.5).with_pivot(0.5);
         let input = [0.5, 0.5, 0.5];
         let output = apply_primary(&input, &primary);
         // At pivot point, contrast has no effect
