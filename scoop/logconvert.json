@@ -1,0 +1,25 @@
+{
+  "version": "0.1.0",
+  "description": "Professional video log conversion and color grading tool",
+  "homepage": "https://github.com/logconvert/logconvert",
+  "license": "MIT OR Apache-2.0",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/logconvert/logconvert/releases/download/v0.1.0/logconvert-x86_64-pc-windows-msvc.zip",
+      "hash": "REPLACE_WITH_ACTUAL_SHA256",
+      "extract_dir": "logconvert-v0.1.0"
+    }
+  },
+  "bin": [
+    "logconvert.exe"
+  ],
+  "checkver": {
+    "github": "https://github.com/logconvert/logconvert"
+  },
+  "autoupdate": {
+    "url": "https://github.com/logconvert/logconvert/releases/download/v$version/logconvert-x86_64-pc-windows-msvc.zip",
+    "hash": {
+      "url": "$url.sha256"
+    }
+  }
+}
