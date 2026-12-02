@@ -139,6 +139,8 @@ jobs:
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ github.ref_name }}
           name: LogConvert ${{ github.ref_name }}
@@ -167,8 +169,6 @@ jobs:
           files: |
             artifacts/logconvert-*
             artifacts/logconvert-desktop-*
-          env:
-            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   homebrew:
     name: Update Homebrew Formula
