@@ -467,7 +467,7 @@ pub fn evaluate_curve(curve: &[[f32; 2]], x: f32) -> f32 {
             (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t * t +
             (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t * t * t
         )
-    };
+    }
 }
 
 /// Convert RGB to HSL

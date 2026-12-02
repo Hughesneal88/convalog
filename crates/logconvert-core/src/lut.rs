@@ -65,13 +65,13 @@ impl Lut3D {
     ]
 
     /// Denormalize output RGB from [0, 1] range based on domain
-    fn denormalize(&self, rgb: [f32; 3]) -> [f32; 3] [
+    fn denormalize(&self, rgb: [f32; 3]) -> [f32; 3] {
         [
             rgb[0] * (self.domain_max[0] - self.domain_min[0]) + self.domain_min[0],
             rgb[1] * (self.domain_max[1] - self.domain_min[1]) + self.domain_min[1],
             rgb[2] * (self.domain_max[2] - self.domain_min[2]) + self.domain_min[2],
         ]
-    ]
+    }
 
     /// Trilinear interpolation (fallback)
     pub fn interpolate_trilinear(&self, rgb: [f32; 3]) -> [f32; 3] {

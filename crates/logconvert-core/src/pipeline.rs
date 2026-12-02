@@ -544,8 +544,6 @@ fn apply_color_tags_to_encoder(
 
     Ok(())
 }
-    // A full implementation would parse the frame_rate string from metadata
-    Ok((1, 24))
 
 /// Create scaler for format conversion
 fn create_scaler(decoder: &Context, encoder: &Context) -> Result<SwsContext> {
