@@ -68,14 +68,23 @@ jobs:
 
       - name: Install dependencies (Windows)
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          # Use Chocolatey (pre-installed on GitHub Windows runners) for reliable dependency installation
-          choco install ffmpeg pkgconfiglite -y --no-progress
-          # Add Chocolatey bin to PATH for subsequent steps (refreshenv doesn't work in GHA)
-          echo "C:/ProgramData/chocolatey/bin" >> $GITHUB_PATH
+          # Use vcpkg for ffmpeg and pkgconf - needed by ffmpeg-sys-next build script
+          $vcpkgRoot = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { "C:\vcpkg" }
+          if (!(Test-Path "$vcpkgRoot\vcpkg.exe")) {
+            git clone https://github.com/microsoft/vcpkg.git $vcpkgRoot
+            & "$vcpkgRoot\bootstrap-vcpkg.bat"
+          }
+          & "$vcpkgRoot\vcpkg.exe" install ffmpeg:x64-windows pkgconf:x64-windows
+
+          # Export VCPKG_ROOT for subsequent Cargo build steps
+          echo "VCPKG_ROOT=$vcpkgRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          # Also add vcpkg to PATH for pkg-config
+          echo "$vcpkgRoot" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
           # Verify installations
-          ffmpeg -version
-          pkg-config --version
+          & "$vcpkgRoot\vcpkg.exe" list ffmpeg pkgconf
 
       - name: Cache cargo
         uses: actions/cache@v4
