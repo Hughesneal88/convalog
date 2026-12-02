@@ -25,6 +25,9 @@ pub enum LogConvertError {
     #[error("LUT error: {0}")]
     Lut(String),
 
+    #[error("OCIO error: {0}")]
+    Ocio(String),
+
     #[error("Pipeline error: {0}")]
     Pipeline(String),
 }
