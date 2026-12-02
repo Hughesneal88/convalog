@@ -70,9 +70,12 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           # Use Chocolatey (pre-installed on GitHub Windows runners) for reliable dependency installation
-          choco install ffmpeg pkg-config-lite -y --no-progress
-          # Refresh environment to pick up new PATH entries
-          refreshenv
+          choco install ffmpeg pkgconfiglite -y --no-progress
+          # Add Chocolatey bin to PATH for subsequent steps (refreshenv doesn't work in GHA)
+          echo "C:/ProgramData/chocolatey/bin" >> $GITHUB_PATH
+          # Verify installations
+          ffmpeg -version
+          pkg-config --version
 
       - name: Cache cargo
         uses: actions/cache@v4
