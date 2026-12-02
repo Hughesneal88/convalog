@@ -69,7 +69,8 @@ jobs:
       - name: Install dependencies (Windows)
         if: runner.os == 'Windows'
         run: |
-          choco install pkgconfig --yes
+          # Install pkg-config via vcpkg (pre-installed on GitHub Actions Windows runners)
+          vcpkg install pkg-config --x64-windows
 
       - name: Cache cargo
         uses: actions/cache@v4
