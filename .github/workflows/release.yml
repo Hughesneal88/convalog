@@ -69,13 +69,10 @@ jobs:
       - name: Install dependencies (Windows)
         if: runner.os == 'Windows'
         run: |
-          # Install vcpkg if not present, then install pkg-config
-          if (! (Test-Path "C:/vcpkg")) {
-            git clone https://github.com/microsoft/vcpkg.git C:/vcpkg
-            .\C:/vcpkg/bootstrap-vcpkg.bat
-          }
-          $env:PATH += ";C:/vcpkg"
-          vcpkg install pkgconf --triplet=x64-windows
+          # Use Chocolatey (pre-installed on GitHub Windows runners) for reliable dependency installation
+          choco install ffmpeg pkg-config-lite -y --no-progress
+          # Refresh environment to pick up new PATH entries
+          refreshenv
 
       - name: Cache cargo
         uses: actions/cache@v4
