@@ -4,6 +4,8 @@ use crate::metadata::LogFormat;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+pub use crate::metadata::{LogFormat, ColorPrimaries, MatrixCoefficients, TransferCharacteristic};
+
 /// Color configuration for color space conversion
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum ColorConfig {
