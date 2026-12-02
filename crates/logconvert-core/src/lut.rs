@@ -56,7 +56,7 @@ impl Lut3D {
     }
 
     /// Normalize input RGB to [0, 1] range based on domain
-    fn normalize(&self, rgb: [f32; 3]) -> [f32; 3] [
+    fn normalize(&self, rgb: [f32; 3]) -> [f32; 3] {
         [
             (rgb[0] - self.domain_min[0]) / (self.domain_max[0] - self.domain_min[0]),
             (rgb[1] - self.domain_min[1]) / (self.domain_max[1] - self.domain_min[1]),
