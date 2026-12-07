@@ -4,6 +4,14 @@ use crate::color::{ColorConfig, CurveParams, LogFormat};
 use crate::error::{LogConvertError, Result};
 use std::path::Path;
 
+// Import OCIO types from their correct modules in v0.3.1
+use ocio::config::Config;
+use ocio::colorspace::ColorSpace;
+use ocio::transform::Transform;
+use ocio::bitdepth::BitDepth;
+use ocio::allocation::Allocation;
+use ocio::processor::Processor;
+
 /// Apply OCIO color transform to pixel data
 ///
 /// Input: flat array of f32 RGB values (3 * num_pixels)
@@ -54,7 +62,7 @@ fn apply_ocio_config_transform(
     display: &str,
     view: &str,
 ) -> Result<Vec<f32>> {
-    let ocio_config = ocio::Config::create_from_file(config_path)
+    let ocio_config = Config::create_from_file(config_path)
         .map_err(|e| LogConvertError::Ocio(format!("Failed to load OCIO config: {}", e)))?;
 
     let processor = ocio_config
@@ -102,10 +110,10 @@ fn apply_custom_transform(
 }
 
 /// Load ACES OCIO config from standard locations
-fn load_aces_config(config_name: &str) -> Result<ocio::Config> {
+fn load_aces_config(config_name: &str) -> Result<Config> {
     // Try to load from OCIO environment variable first (highest priority)
     if let Ok(config_path) = std::env::var("OCIO") {
-        return ocio::Config::create_from_file(&config_path).map_err(|e| {
+        return Config::create_from_file(&config_path).map_err(|e| {
             LogConvertError::Ocio(format!("Failed to load OCIO config from OCIO env: {}", e))
         });
     }
@@ -115,7 +123,7 @@ fn load_aces_config(config_name: &str) -> Result<ocio::Config> {
 
     for path in &common_paths {
         if Path::new(path).exists() {
-            return ocio::Config::create_from_file(path).map_err(|e| {
+            return Config::create_from_file(path).map_err(|e| {
                 LogConvertError::Ocio(format!("Failed to load OCIO config from {}: {}", path, e))
             });
         }
@@ -165,10 +173,10 @@ fn get_aces_config_paths(config_name: &str) -> Vec<String> {
 }
 
 /// Create a minimal built-in ACES-like OCIO config for testing/fallback
-fn create_minimal_aces_config() -> Result<ocio::Config> {
+fn create_minimal_aces_config() -> Result<Config> {
     use ocio::ColorSpace;
 
-    let mut config = ocio::Config::new();
+    let mut config = Config::new();
 
     // Set search path for any referenced files
     config.set_search_path("");
@@ -182,9 +190,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     aces2065.set_family("aces");
     aces2065.set_equality_group("aces2065");
     aces2065.set_description("ACES 2065-1 (AP0) - ACES container/reference space");
-    aces2065.set_bit_depth(ocio::BitDepth::F32);
+    aces2065.set_bit_depth(BitDepth::F32);
     aces2065.set_is_data(false);
-    aces2065.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
+    aces2065.set_allocation(Allocation::Uniform, [0.0, 1.0]);
     config
         .add_color_space(&aces2065)
         .map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES2065-1: {}", e)))?;
@@ -194,9 +202,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     acescg.set_family("aces");
     acescg.set_equality_group("acescg");
     acescg.set_description("ACEScg (AP1) - ACES working space for CG/VFX");
-    acescg.set_bit_depth(ocio::BitDepth::F32);
+    acescg.set_bit_depth(BitDepth::F32);
     acescg.set_is_data(false);
-    acescg.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
+    acescg.set_allocation(Allocation::Uniform, [0.0, 1.0]);
     config
         .add_color_space(&acescg)
         .map_err(|e| LogConvertError::Ocio(format!("Failed to add ACEScg: {}", e)))?;
@@ -206,9 +214,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     srgb.set_family("display");
     srgb.set_equality_group("srgb");
     srgb.set_description("sRGB - Standard display color space");
-    srgb.set_bit_depth(ocio::BitDepth::F32);
+    srgb.set_bit_depth(BitDepth::F32);
     srgb.set_is_data(false);
-    srgb.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
+    srgb.set_allocation(Allocation::Uniform, [0.0, 1.0]);
     config
         .add_color_space(&srgb)
         .map_err(|e| LogConvertError::Ocio(format!("Failed to add sRGB: {}", e)))?;
@@ -218,9 +226,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     rec709.set_family("display");
     rec709.set_equality_group("rec709");
     rec709.set_description("Rec.709 - HDTV display color space");
-    rec709.set_bit_depth(ocio::BitDepth::F32);
+    rec709.set_bit_depth(BitDepth::F32);
     rec709.set_is_data(false);
-    rec709.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
+    rec709.set_allocation(Allocation::Uniform, [0.0, 1.0]);
     config
         .add_color_space(&rec709)
         .map_err(|e| LogConvertError::Ocio(format!("Failed to add Rec.709: {}", e)))?;
@@ -229,9 +237,9 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     let mut utility_raw = ColorSpace::new("Utility - Raw");
     utility_raw.set_family("utility");
     utility_raw.set_description("Utility - Raw / Linear (no transform)");
-    utility_raw.set_bit_depth(ocio::BitDepth::F32);
+    utility_raw.set_bit_depth(BitDepth::F32);
     utility_raw.set_is_data(false);
-    utility_raw.set_allocation(ocio::Allocation::Uniform, [0.0, 1.0]);
+    utility_raw.set_allocation(Allocation::Uniform, [0.0, 1.0]);
     config
         .add_color_space(&utility_raw)
         .map_err(|e| LogConvertError::Ocio(format!("Failed to add Utility - Raw: {}", e)))?;
@@ -241,7 +249,7 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
     // ========================================================================
 
     // AP0 (ACES2065-1) -> AP1 (ACEScg) matrix transform
-    let mut ap0_to_ap1 = ocio::Transform::matrix(
+    let mut ap0_to_ap1 = Transform::matrix(
         &[
             1.4514, -0.2365, -0.2149, 0.0,
             -0.0765, 1.1762, -0.0997, 0.0,
@@ -256,7 +264,7 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
         .map_err(|e| LogConvertError::Ocio(format!("Failed to add AP0->AP1: {}", e)))?;
 
     // AP1 (ACEScg) -> AP0 (ACES2065-1) matrix transform
-    let mut ap1_to_ap0 = ocio::Transform::matrix(
+    let mut ap1_to_ap0 = Transform::matrix(
         &[
             0.7120, 0.1574, 0.1306, 0.0,
             0.0472, 0.8643, 0.0885, 0.0,
@@ -272,7 +280,7 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
 
     // ACES2065-1 -> sRGB (simplified - uses matrix + approximate gamma)
     // For a proper implementation, this would need a full ODT transform
-    let mut aces_to_srgb = ocio::Transform::matrix(
+    let mut aces_to_srgb = Transform::matrix(
         &[
             0.59719, 0.35458, 0.04823, 0.0,
             0.07600, 0.90834, 0.01566, 0.0,
@@ -287,7 +295,7 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
         .map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES->sRGB: {}", e)))?;
 
     // ACES2065-1 -> Rec.709 (simplified)
-    let mut aces_to_rec709 = ocio::Transform::matrix(
+    let mut aces_to_rec709 = Transform::matrix(
         &[
             0.59719, 0.35458, 0.04823, 0.0,
             0.07600, 0.90834, 0.01566, 0.0,
@@ -302,7 +310,7 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
         .map_err(|e| LogConvertError::Ocio(format!("Failed to add ACES->Rec.709: {}", e)))?;
 
     // Utility - Raw -> ACES2065-1 (identity - assumes input is already AP0)
-    let mut raw_to_aces = ocio::Transform::matrix(
+    let mut raw_to_aces = Transform::matrix(
         &[
             1.0, 0.0, 0.0, 0.0,
             0.0, 1.0, 0.0, 0.0,
@@ -336,7 +344,7 @@ fn create_minimal_aces_config() -> Result<ocio::Config> {
 }
 
 /// Apply OCIO processor to input data
-fn apply_processor(input: &[f32], processor: &ocio::Processor) -> Result<Vec<f32>> {
+fn apply_processor(input: &[f32], processor: &Processor) -> Result<Vec<f32>> {
     if input.len() % 3 != 0 {
         return Err(LogConvertError::Ocio(
             "Input must be multiple of 3 (RGB)".to_string(),
@@ -357,7 +365,7 @@ fn apply_processor(input: &[f32], processor: &ocio::Processor) -> Result<Vec<f32
 }
 
 /// Build OCIO config for ACES workflow
-pub fn build_aces_config(version: crate::color::AcesVersion) -> Result<ocio::Config> {
+pub fn build_aces_config(version: crate::color::AcesVersion) -> Result<Config> {
     let config_name = match version {
         crate::color::AcesVersion::Aces10 => "aces_1.0",
         crate::color::AcesVersion::Aces11 => "aces_1.1",
@@ -370,7 +378,7 @@ pub fn build_aces_config(version: crate::color::AcesVersion) -> Result<ocio::Con
 
 /// Get available IDT (Input Device Transform) names from config
 /// Uses OCIO color space roles and categories for more reliable detection
-pub fn get_available_idts(config: &ocio::Config) -> Vec<String> {
+pub fn get_available_idts(config: &Config) -> Vec<String> {
     let mut idts = Vec::new();
     // In v0.3.1, we need to get color spaces by name or iterate differently
     // This is a simplified implementation
@@ -379,7 +387,7 @@ pub fn get_available_idts(config: &ocio::Config) -> Vec<String> {
 
 /// Get available ODT (Output Device Transform) names from config
 /// Uses OCIO color space roles and categories for more reliable detection
-pub fn get_available_odts(config: &ocio::Config) -> Vec<String> {
+pub fn get_available_odts(config: &Config) -> Vec<String> {
     let mut odts = Vec::new();
     // This is a simplified implementation
     odts
