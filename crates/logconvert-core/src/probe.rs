@@ -614,7 +614,7 @@ mod tests {
 
         // Positive case - generic C-Log
         let dict = create_test_dict(&[("camera_model", "Canon"), ("gamma", "C-Log")]);
-        assert_eq!(check_canon_metadata(&dict), Some((LogFormat::CLog, 0.9)));
+        assert_eq!(check_canon_metadata(&dict), Some((LogFormat::CanonLog, 0.9)));
 
         // Negative case
         let dict = create_test_dict(&[("camera_model", "Sony FX3")]);
