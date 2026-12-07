@@ -438,7 +438,7 @@ fn check_canon_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)> {
                 return Some((LogFormat::CLog2, 0.95));
             }
             if value_lower.contains("clog") || value_lower.contains("c-log") {
-                return Some((LogFormat::CLog, 0.9));
+                return Some((LogFormat::CanonLog, 0.9));
             }
         }
     }
