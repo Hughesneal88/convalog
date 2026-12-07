@@ -1,6 +1,5 @@
 //! Color space types and log format definitions
 
-use crate::metadata::LogFormat;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 

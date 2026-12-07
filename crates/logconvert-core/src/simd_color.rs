@@ -3,7 +3,8 @@
 //! This module provides SIMD-accelerated color space conversions and grading operations
 // using portable_simd for cross-platform SIMD acceleration.
 
-use crate::color::{ColorPrimaries, LogFormat, MatrixCoefficients, TransferCharacteristic};
+use crate::{ColorPrimaries, LogFormat, MatrixCoefficients, TransferCharacteristic};
+use rayon::prelude::*;
 use std::simd::{f32x4, f32x8, SimdFloat, SimdPartialEq, SimdPartialOrd};
 
 /// SIMD-accelerated color space conversion
@@ -446,7 +447,7 @@ pub mod fast_math {
 
 /// Parallel processing utilities
 pub mod parallel {
-    use crate::color::{ColorConfig, LogFormat};
+    use crate::{ColorConfig, LogFormat, to_linear_space, from_linear_space};
     use rayon::prelude::*;
 
     /// Process frames in parallel
@@ -460,12 +461,12 @@ pub mod parallel {
     /// Process frames with color conversion in parallel
     pub fn convert_frames_parallel(
         frames: &mut [[f32; 3]],
-        from_space: crate::color::LogFormat,
-        to_space: crate::color::LogFormat,
+        from_space: LogFormat,
+        to_space: LogFormat,
     ) {
         frames.par_iter_mut().for_each(|pixel| {
-            let linear = crate::color::to_linear_space(*pixel, from_space);
-            *pixel = crate::color::from_linear_space(linear, to_space);
+            let linear = to_linear_space(from_space, *pixel);
+            *pixel = from_linear_space(to_space, linear);
         });
     }
 }

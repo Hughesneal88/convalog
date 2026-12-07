@@ -1,6 +1,6 @@
 //! FFmpeg pipeline for video decode/process/encode
 
-use crate::color::{ColorConfig, CurveParams, LogFormat};
+use crate::{ColorConfig, CurveParams, LogFormat};
 use crate::error::{LogConvertError, Result};
 use crate::grade::{apply_grade, GradeParams};
 use crate::lut::{apply_lut, Lut3D};
