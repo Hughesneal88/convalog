@@ -1,4 +1,5 @@
 //! logconvert-core - Core engine for LogConvert
+#![feature(portable_simd)]
 
 pub mod color;
 pub mod error;

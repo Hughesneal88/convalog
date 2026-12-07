@@ -261,22 +261,24 @@ pub fn linear_to_logc4(v: f32) -> f32 {
 }
 
 /// Sony S-Log2 to linear
+/// Pre-computed constants: A = 10^0.616596 - 1 ≈ 3.1386, B = 10^(10*0.616596-10) - 1 ≈ -0.999854
 pub fn slog2_to_linear(v: f32) -> f32 {
-    const A: f32 = 10.0_f32.powf(0.616596) - 1.0;
-    const B: f32 = 10.0_f32.powf(10.0 * 0.616596 - 10.0) - 1.0;
+    const A: f32 = 3.138600;
+    const B: f32 = -0.999854;
+    const INV_GAMMA: f32 = 1.0 / 0.616596;
 
     if v <= 0.0 {
         0.0
     } else if v < B {
         (v - B) / A
     } else {
-        (10.0_f32.powf((v + 1.0) / 0.616596) - 1.0) / A
+        ((v + 1.0).powf(INV_GAMMA) - 1.0) / A
     }
 }
 
 pub fn linear_to_slog2(v: f32) -> f32 {
-    const A: f32 = 10.0_f32.powf(0.616596) - 1.0;
-    const B: f32 = 10.0_f32.powf(10.0 * 0.616596 - 10.0) - 1.0;
+    const A: f32 = 3.138600;
+    const B: f32 = -0.999854;
 
     if v <= 0.0 {
         0.0
@@ -289,21 +291,23 @@ pub fn linear_to_slog2(v: f32) -> f32 {
 
 /// Sony S-Log3 to linear
 /// Based on Sony S-Log3 specification
+/// Pre-computed constants: A = 10^0.45 - 1 ≈ 1.818, B = 10^(4.5-10) - 1 ≈ -0.999997, CUT = 0.011250
 pub fn slog3_to_linear(v: f32) -> f32 {
-    const A: f32 = 10.0_f32.powf(0.45) - 1.0;
-    const B: f32 = 10.0_f32.powf(10.0 * 0.45 - 10.0) - 1.0;
-    const CUT: f32 = 0.011250; // 10^(-10.0/0.45) / A
+    const A: f32 = 1.818383;
+    const B: f32 = -0.999997;
+    const CUT: f32 = 0.011250;
+    const INV_GAMMA: f32 = 1.0 / 0.45;
 
     if v < CUT {
         (v - B) / A
     } else {
-        ((v + 1.0) / A).powf(1.0 / 0.45) - 1.0
+        ((v + 1.0) / A).powf(INV_GAMMA) - 1.0
     }
 }
 
 pub fn linear_to_slog3(v: f32) -> f32 {
-    const A: f32 = 10.0_f32.powf(0.45) - 1.0;
-    const B: f32 = 10.0_f32.powf(10.0 * 0.45 - 10.0) - 1.0;
+    const A: f32 = 1.818383;
+    const B: f32 = -0.999997;
     const CUT: f32 = 0.011250;
 
     if v < CUT / A {
@@ -350,21 +354,23 @@ pub fn linear_to_vlogl(v: f32) -> f32 {
 }
 
 /// Canon Log to linear
+/// Pre-computed constants: A = 10^0.45 - 1 ≈ 1.818, B = 10^(4.5-10) - 1 ≈ -0.999997, CUT = 0.011250
 pub fn canonlog_to_linear(v: f32) -> f32 {
-    const A: f32 = 10.0_f32.powf(0.45) - 1.0;
-    const B: f32 = 10.0_f32.powf(10.0 * 0.45 - 10.0) - 1.0;
+    const A: f32 = 1.818383;
+    const B: f32 = -0.999997;
     const CUT: f32 = 0.011250;
+    const INV_GAMMA: f32 = 1.0 / 0.45;
 
     if v < CUT {
         (v - B) / A
     } else {
-        ((v + 1.0) / A).powf(1.0 / 0.45) - 1.0
+        ((v + 1.0) / A).powf(INV_GAMMA) - 1.0
     }
 }
 
 pub fn linear_to_canonlog(v: f32) -> f32 {
-    const A: f32 = 10.0_f32.powf(0.45) - 1.0;
-    const B: f32 = 10.0_f32.powf(10.0 * 0.45 - 10.0) - 1.0;
+    const A: f32 = 1.818383;
+    const B: f32 = -0.999997;
     const CUT: f32 = 0.011250;
 
     if v < CUT / A {
