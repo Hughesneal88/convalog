@@ -21,7 +21,6 @@ fn get_planes_mut(frame: &mut VideoFrame) -> (&mut [u8], &mut [u8], &mut [u8]) {
     // Planes are non-overlapping, so we can safely get multiple mutable references
     // using raw pointers. This is safe because each plane is a separate memory region.
     unsafe {
-        let ptr = frame.as_mut_ptr();
         let y = frame.data_mut(0).as_mut_ptr();
         let u = frame.data_mut(1).as_mut_ptr();
         let v = frame.data_mut(2).as_mut_ptr();
@@ -813,7 +812,7 @@ fn process_frame(
 
 /// Detect input log format from frame metadata or pipeline config
 fn detect_input_log_format(
-    frame: &VideoFrameData,
+    _frame: &VideoFrameData,
     pipeline: &ConversionPipeline,
 ) -> Option<crate::color::LogFormat> {
     // First check if input_log is explicitly provided in the pipeline config
@@ -1051,7 +1050,7 @@ fn convert_rgb_to_yuv444(
     let (y_plane, u_plane, v_plane) = get_planes_mut(out_frame);
 
     for y in 0..height {
-        let row = y * y_stride;
+        let _row = y * y_stride;
 
         for x in 0..width {
             let idx = y * width + x;
@@ -1105,7 +1104,7 @@ fn convert_rgb_to_yuv420(
     let (y_plane, u_plane, v_plane) = get_planes_mut(out_frame);
 
     for y in 0..height {
-        let y_row = y * y_stride;
+        let _y_row = y * y_stride;
 
         for x in 0..width {
             let idx = y * width + x;
@@ -1165,7 +1164,7 @@ fn copy_rgb_planar(
         let in_plane = &frame.planes[plane_idx];
 
         for y in 0..height {
-            let row = y * stride;
+            let _row = y * stride;
             for x in 0..width {
                 let idx = y * width + x;
                 let val = (in_plane[idx] * max_val).clamp(0.0, max_val) as u16;

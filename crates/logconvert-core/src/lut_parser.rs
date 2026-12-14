@@ -411,7 +411,7 @@ pub fn to_cube(lut: &Lut3D) -> String {
         lut.domain_max[0], lut.domain_max[1], lut.domain_max[2]
     ));
 
-    for (i, &[r, g, b]) in lut.data.iter().enumerate() {
+    for (_i, &[r, g, b]) in lut.data.iter().enumerate() {
         output.push_str(&format!("{} {} {}\n", r, g, b));
     }
 

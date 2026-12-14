@@ -14,11 +14,11 @@ pub mod simd_color {
     /// SIMD-accelerated matrix multiplication for 3x3 * vec3
     #[inline(always)]
     pub fn apply_matrix_simd(mat: &[f32; 12], color: [f32; 4]) -> [f32; 4] {
-        let mat = f32x4::from_array([color[0], color[1], color[2], 1.0]);
+        let mat_vec = f32x4::from_array([color[0], color[1], color[2], 1.0]);
 
-        let row0 = f32x4::from_slice(&[mat[0], mat[1], mat[2], mat[3]]);
-        let row1 = f32x4::from_slice(&[mat[4], mat[5], mat[6], mat[7]]);
-        let row2 = f32x4::from_slice(&[mat[8], mat[9], mat[10], mat[11]]);
+        let _row0 = f32x4::from_slice(&[mat[0], mat[1], mat[2], mat[3]]);
+        let _row1 = f32x4::from_slice(&[mat[4], mat[5], mat[6], mat[7]]);
+        let _row2 = f32x4::from_slice(&[mat[8], mat[9], mat[10], mat[11]]);
 
         let r = (color[0] * mat[0]) + (color[1] * mat[1]) + (color[2] * mat[2]) + mat[3];
         let g = (color[0] * mat[4]) + (color[1] * mat[5]) + (color[2] * mat[6]) + mat[7];
@@ -266,21 +266,21 @@ pub mod simd_color {
         /// Process 4 pixels at once using f32x4
         pub fn process_rgb_batch_4<const N: usize>(
             pixels: &mut [[f32; 3]; N],
-            grade: &crate::grade::PrimaryGrade,
+            _grade: &crate::grade::PrimaryGrade,
         ) {
             // Process 4 pixels at a time using f32x4
             for chunk in pixels.chunks_mut(4) {
                 let chunk_len = chunk.len().min(4);
                 if chunk_len == 4 {
-                    let mut r =
+                    let r =
                         f32x4::from_array([chunk[0][0], chunk[1][0], chunk[2][0], chunk[3][0]]);
-                    let mut g =
+                    let g =
                         f32x4::from_array([chunk[0][1], chunk[1][1], chunk[2][1], chunk[3][1]]);
-                    let mut b =
+                    let b =
                         f32x4::from_array([chunk[0][2], chunk[1][2], chunk[2][2], chunk[3][2]]);
 
                     // Apply Lift
-                    let lift = f32x4::from_array([0.0; 4]); // Would be passed in
+                    let _lift = f32x4::from_array([0.0; 4]); // Would be passed in
                                                             // ... apply operations
 
                     // Write back

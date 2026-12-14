@@ -192,7 +192,7 @@ fn get_duration(ictx: &Input, stream: &ffmpeg_next::Stream) -> f64 {
 fn detect_log_format(
     transfer_characteristic: &Option<TransferCharacteristic>,
     color_primaries: &Option<ColorPrimaries>,
-    matrix_coefficients: &Option<MatrixCoefficients>,
+    _matrix_coefficients: &Option<MatrixCoefficients>,
     codec_name: &str,
     ictx: &Input,
     stream: &ffmpeg_next::Stream,

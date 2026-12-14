@@ -378,8 +378,8 @@ pub fn build_aces_config(version: crate::color::AcesVersion) -> Result<Config> {
 
 /// Get available IDT (Input Device Transform) names from config
 /// Uses OCIO color space roles and categories for more reliable detection
-pub fn get_available_idts(config: &Config) -> Vec<String> {
-    let mut idts = Vec::new();
+pub fn get_available_idts(_config: &Config) -> Vec<String> {
+    let idts = Vec::new();
     // In v0.3.1, we need to get color spaces by name or iterate differently
     // This is a simplified implementation
     idts
@@ -387,8 +387,8 @@ pub fn get_available_idts(config: &Config) -> Vec<String> {
 
 /// Get available ODT (Output Device Transform) names from config
 /// Uses OCIO color space roles and categories for more reliable detection
-pub fn get_available_odts(config: &Config) -> Vec<String> {
-    let mut odts = Vec::new();
+pub fn get_available_odts(_config: &Config) -> Vec<String> {
+    let odts = Vec::new();
     // This is a simplified implementation
     odts
 }
