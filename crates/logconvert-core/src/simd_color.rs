@@ -14,7 +14,7 @@ pub mod simd_color {
     /// SIMD-accelerated matrix multiplication for 3x3 * vec3
     #[inline(always)]
     pub fn apply_matrix_simd(mat: &[f32; 12], color: [f32; 4]) -> [f32; 4] {
-        let mat_vec = f32x4::from_array([color[0], color[1], color[2], 1.0]);
+        let _mat_vec = f32x4::from_array([color[0], color[1], color[2], 1.0]);
 
         let _row0 = f32x4::from_slice(&[mat[0], mat[1], mat[2], mat[3]]);
         let _row1 = f32x4::from_slice(&[mat[4], mat[5], mat[6], mat[7]]);
@@ -487,7 +487,7 @@ pub mod frame_buffer {
         pub fn new(
             width: u32,
             height: u32,
-            channels: u32,
+            _channels: u32,
             bit_depth: u8,
         ) -> Result<Self, std::alloc::AllocError> {
             let bytes_per_pixel = (bit_depth as usize + 7) / 8 * 3; // RGB

@@ -244,8 +244,8 @@ pub fn parse_3dl(data: &[u8]) -> Result<Lut3D> {
 
     // Skip header lines until we find the size
     let mut size = 0u32;
-    let mut domain_min = [0.0f32, 0.0, 0.0];
-    let mut domain_max = [1.0f32, 1.0, 1.0];
+    let domain_min = [0.0f32, 0.0, 0.0];
+    let domain_max = [1.0f32, 1.0, 1.0];
 
     // Read header - first non-comment line should be the size
     for line in lines.by_ref() {
@@ -280,7 +280,7 @@ pub fn parse_3dl(data: &[u8]) -> Result<Lut3D> {
 
     // If the next lines after size have single values, they're likely shapers
     // We'll check if the first non-comment line has 1 or 3 values
-    let mut temp_lines = lines.by_ref();
+    let temp_lines = lines.by_ref();
     let mut first_data_line = None;
     for line in temp_lines.by_ref() {
         let line = line.trim();
