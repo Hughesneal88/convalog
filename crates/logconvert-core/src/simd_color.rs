@@ -11,7 +11,7 @@ use std::simd::prelude::SimdPartialOrd;
 /// SIMD-accelerated color space conversion
 pub mod simd_color {
     use std::simd::{f32x4, f32x8, num::SimdUint, SimdFloat, SimdPartialOrd};
-    use std::simd::prelude::SimdPartialOrd;
+    use std::simd::cmp::SimdPartialOrd;
 
     /// Element-wise powf for f32x4
     #[inline(always)]
