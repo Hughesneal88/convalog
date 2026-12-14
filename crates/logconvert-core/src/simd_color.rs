@@ -339,9 +339,9 @@ pub mod simd_color {
                     });
 
                     // sRGB to XYZ (D65)
-                    let x = r * 0.4124564 + g * 0.3575761 + b * 0.1804375;
-                    let y = r * 0.2126729 + g * 0.7151522 + b * 0.0721750;
-                    let z = r * 0.0193339 + g * 0.1191920 + b * 0.9503041;
+                    let x = r_lin * 0.4124564 + g * 0.3575761 + b * 0.1804375;
+                    let y = r_lin * 0.2126729 + g * 0.7151522 + b * 0.0721750;
+                    let z = r_lin * 0.0193339 + g * 0.1191920 + b * 0.9503041;
 
                     // XYZ to Lab
                     let xn = 0.95047;
@@ -353,35 +353,66 @@ pub mod simd_color {
 
                     let l = 116.0 * fy - 16.0;
                     let a = 500.0 * (fx - fy);
-                    let b = 200.0 * (fy - fz);
+                    let b_val = 200.0 * (fy - fz);
 
                     // Store results
-                    // ... (simplified for brevity)
+                    lab.push([l, a, b_val]);
+                    lab.push([l, a, b_val]);
+                    lab.push([l, a, b_val]);
+                    lab.push([l, a, b_val]);
+                } else {
+                    // Handle remaining pixels (1-3)
+                    for pixel in chunk {
+                        let r = pixel[0];
+                        let g = pixel[1];
+                        let b = pixel[2];
+
+                        // sRGB to linear
+                        let r_lin = if r <= 0.04045 { r / 12.92 } else { ((r + 0.055) / 1.055).powf(2.4) };
+                        let g_lin = if g <= 0.04045 { g / 12.92 } else { ((g + 0.055) / 1.055).powf(2.4) };
+                        let b_lin = if b <= 0.04045 { b / 12.92 } else { ((b + 0.055) / 1.055).powf(2.4) };
+
+                        // sRGB to XYZ (D65)
+                        let x = r_lin * 0.4124564 + g * 0.3575761 + b * 0.1804375;
+                        let y = r_lin * 0.2126729 + g * 0.7151522 + b * 0.0721750;
+                        let z = r_lin * 0.0193339 + g * 0.1191920 + b * 0.9503041;
+
+                        // XYZ to Lab
+                        let xn = 0.95047;
+                        let yn = 1.0;
+                        let zn = 1.08883;
+                        let fx = (x / 0.95047).powf(1.0 / 3.0);
+                        let fy = y.powf(1.0 / 3.0);
+                        let fz = (z / 1.08883).powf(1.0 / 3.0);
+
+                        let l = 116.0 * fy - 16.0;
+                        let a = 500.0 * (fx - fy);
+                        let b_val = 200.0 * (fy - fz);
+
+                        lab.push([l, a, b_val]);
+                    }
                 }
             }
+            lab
         }
     }
 }
 
 /// SIMD-accelerated matrix operations for color transforms
 pub mod matrix {
-    use std::simd::{f32x4, f32x8};
+    use std::simd::{f32x4, f32x8, prelude::SimdFloat};
 
     /// 3x3 matrix * vec3 using SIMD
     #[inline(always)]
     pub fn mat3_vec3_mul(mat: &[f32; 9], vec: [f32; 3]) -> [f32; 3] {
-        let mat = f32x4::from_array([
-            mat[0], mat[1], mat[2], 0.0, mat[3], mat[4], mat[5], 0.0, mat[6], mat[7], mat[8], 0.0,
-            0.0, 0.0, 0.0, 1.0,
-        ]);
+        // Load matrix rows into SIMD vectors
+        let row0 = f32x4::from_array([mat[0], mat[1], mat[2], 0.0]);
+        let row1 = f32x4::from_array([mat[3], mat[4], mat[5], 0.0]);
+        let row2 = f32x4::from_array([mat[6], mat[7], mat[8], 0.0]);
 
-        let vec = f32x4::from_array([vec[0], vec[1], vec[2], 1.0]);
+        let vec = f32x4::from_array([vec[0], vec[1], vec[2], 0.0]);
 
         // Manual matrix-vector multiplication using SIMD
-        let row0 = f32x4::from_slice(&[mat[0], mat[1], mat[2], 0.0]);
-        let row1 = f32x4::from_slice(&[mat[3], mat[4], mat[5], 0.0]);
-        let row2 = f32x4::from_slice(&[mat[6], mat[7], mat[8], 0.0]);
-
         let r = (row0 * vec).reduce_sum();
         let g = (row1 * vec).reduce_sum();
         let b = (row2 * vec).reduce_sum();
@@ -455,7 +486,7 @@ pub mod parallel {
     where
         F: Fn(&mut [f32]) + Sync + Send,
     {
-        frames.par_iter_mut().for_each(process_fn);
+        frames.par_iter_mut().for_each(|frame| process_fn(frame));
     }
 
     /// Process frames with color conversion in parallel

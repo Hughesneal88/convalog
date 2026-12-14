@@ -445,7 +445,7 @@ pub fn evaluate_curve(curve: &[[f32; 2]], x: f32) -> f32 {
     // the "flat" endpoint behavior by using a symmetric tangent estimate
     let t = (x - p1[0]) / (p2[0] - p1[0]);
     let t2 = t * t;
-    let t3 = t2 * t;
+    let _t3 = t2 * t;
 
     // Catmull-Rom basis matrix
     // For boundaries, use a modified version that doesn't duplicate points

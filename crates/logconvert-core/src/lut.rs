@@ -2,7 +2,6 @@
 
 use crate::error::{LogConvertError, Result};
 use serde::{Deserialize, Serialize};
-use std::ops::Index;
 
 /// 3D LUT with tetrahedral interpolation
 #[derive(Debug, Clone, Serialize, Deserialize)]
