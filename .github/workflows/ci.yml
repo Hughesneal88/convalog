@@ -65,7 +65,7 @@ jobs:
           Write-Host "Extracting ffmpeg..."
           7z x $ffmpegArchive -o$ffmpegDir | Out-Null
 
-          # Create pkg-config files for ffmpeg libraries
+          # Create pkg-config files for ffmpeg libraries (no here-string to avoid YAML conflict)
           $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
           New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
 
@@ -81,20 +81,11 @@ jobs:
 
           foreach ($lib in $libraries) {
             $requires = if ($lib.requires) { "Requires: $($lib.requires)" } else { "" }
-            $content = @"
-prefix=$ffmpegDir
-exec_prefix=\${prefix}
-libdir=\${exec_prefix}/lib
-includedir=\${prefix}/include
-
-Name: $($lib.name)
-Description: FFmpeg $($lib.name -replace 'libav', '').trim() library
-Version: $($lib.version)
-$requires
-Libs: -L\${libdir} -l$($lib.name -replace 'lib', '')
-Cflags: -I\${includedir}
-"@
-            Set-Content -Path "$pkgConfigDir\$($lib.name).pc" -Value $content -Encoding UTF8
+            $libName = $lib.name
+            $description = "FFmpeg $($libName -replace 'libav', '').trim() library"
+            $version = $lib.version
+            $content = "prefix=$ffmpegDir`nexe_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
+            Set-Content -Path "$pkgConfigDir\$libName.pc" -Value $content -Encoding UTF8
           }
 
           # Set PKG_CONFIG_PATH for ffmpeg-sys-next
@@ -172,7 +163,7 @@ Cflags: -I\${includedir}
           Write-Host "Extracting ffmpeg..."
           7z x $ffmpegArchive -o$ffmpegDir | Out-Null
 
-          # Create pkg-config files for ffmpeg libraries
+          # Create pkg-config files for ffmpeg libraries (no here-string to avoid YAML conflict)
           $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
           New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
 
@@ -188,20 +179,11 @@ Cflags: -I\${includedir}
 
           foreach ($lib in $libraries) {
             $requires = if ($lib.requires) { "Requires: $($lib.requires)" } else { "" }
-            $content = @"
-prefix=$ffmpegDir
-exec_prefix=\${prefix}
-libdir=\${exec_prefix}/lib
-includedir=\${prefix}/include
-
-Name: $($lib.name)
-Description: FFmpeg $($lib.name -replace 'libav', '').trim() library
-Version: $($lib.version)
-$requires
-Libs: -L\${libdir} -l$($lib.name -replace 'lib', '')
-Cflags: -I\${includedir}
-"@
-            Set-Content -Path "$pkgConfigDir\$($lib.name).pc" -Value $content -Encoding UTF8
+            $libName = $lib.name
+            $description = "FFmpeg $($libName -replace 'libav', '').trim() library"
+            $version = $lib.version
+            $content = "prefix=$ffmpegDir`nexe_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
+            Set-Content -Path "$pkgConfigDir\$libName.pc" -Value $content -Encoding UTF8
           }
 
           # Set PKG_CONFIG_PATH for ffmpeg-sys-next
@@ -280,7 +262,7 @@ Cflags: -I\${includedir}
           Write-Host "Extracting ffmpeg..."
           7z x $ffmpegArchive -o$ffmpegDir | Out-Null
 
-          # Create pkg-config files for ffmpeg libraries
+          # Create pkg-config files for ffmpeg libraries (no here-string to avoid YAML conflict)
           $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
           New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
 
@@ -296,20 +278,11 @@ Cflags: -I\${includedir}
 
           foreach ($lib in $libraries) {
             $requires = if ($lib.requires) { "Requires: $($lib.requires)" } else { "" }
-            $content = @"
-prefix=$ffmpegDir
-exec_prefix=\${prefix}
-libdir=\${exec_prefix}/lib
-includedir=\${prefix}/include
-
-Name: $($lib.name)
-Description: FFmpeg $($lib.name -replace 'libav', '').trim() library
-Version: $($lib.version)
-$requires
-Libs: -L\${libdir} -l$($lib.name -replace 'lib', '')
-Cflags: -I\${includedir}
-"@
-            Set-Content -Path "$pkgConfigDir\$($lib.name).pc" -Value $content -Encoding UTF8
+            $libName = $lib.name
+            $description = "FFmpeg $($libName -replace 'libav', '').trim() library"
+            $version = $lib.version
+            $content = "prefix=$ffmpegDir`nexe_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
+            Set-Content -Path "$pkgConfigDir\$libName.pc" -Value $content -Encoding UTF8
           }
 
           # Set PKG_CONFIG_PATH for ffmpeg-sys-next
@@ -388,7 +361,7 @@ Cflags: -I\${includedir}
           Write-Host "Extracting ffmpeg..."
           7z x $ffmpegArchive -o$ffmpegDir | Out-Null
 
-          # Create pkg-config files for ffmpeg libraries
+          # Create pkg-config files for ffmpeg libraries (no here-string to avoid YAML conflict)
           $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
           New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
 
@@ -404,20 +377,11 @@ Cflags: -I\${includedir}
 
           foreach ($lib in $libraries) {
             $requires = if ($lib.requires) { "Requires: $($lib.requires)" } else { "" }
-            $content = @"
-prefix=$ffmpegDir
-exec_prefix=\${prefix}
-libdir=\${exec_prefix}/lib
-includedir=\${prefix}/include
-
-Name: $($lib.name)
-Description: FFmpeg $($lib.name -replace 'libav', '').trim() library
-Version: $($lib.version)
-$requires
-Libs: -L\${libdir} -l$($lib.name -replace 'lib', '')
-Cflags: -I\${includedir}
-"@
-            Set-Content -Path "$pkgConfigDir\$($lib.name).pc" -Value $content -Encoding UTF8
+            $libName = $lib.name
+            $description = "FFmpeg $($libName -replace 'libav', '').trim() library"
+            $version = $lib.version
+            $content = "prefix=$ffmpegDir`nexe_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
+            Set-Content -Path "$pkgConfigDir\$libName.pc" -Value $content -Encoding UTF8
           }
 
           # Set PKG_CONFIG_PATH for ffmpeg-sys-next
