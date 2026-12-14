@@ -11,6 +11,34 @@ use std::simd::{f32x4, f32x8, SimdFloat, SimdPartialEq, SimdPartialOrd};
 pub mod simd_color {
     use std::simd::{f32x4, f32x8, num::SimdUint, SimdFloat, SimdPartialOrd};
 
+    /// Element-wise powf for f32x4
+    #[inline(always)]
+    fn simd_powf(v: f32x4, exp: f32x4) -> f32x4 {
+        let v_arr = v.to_array();
+        let exp_arr = exp.to_array();
+        f32x4::from_array([
+            v_arr[0].powf(exp_arr[0]),
+            v_arr[1].powf(exp_arr[1]),
+            v_arr[2].powf(exp_arr[2]),
+            v_arr[3].powf(exp_arr[3]),
+        ])
+    }
+
+    /// Element-wise map for f32x4
+    #[inline(always)]
+    fn simd_map<F>(v: f32x4, f: F) -> f32x4
+    where
+        F: Fn(f32) -> f32,
+    {
+        let v_arr = v.to_array();
+        f32x4::from_array([
+            f(v_arr[0]),
+            f(v_arr[1]),
+            f(v_arr[2]),
+            f(v_arr[3]),
+        ])
+    }
+
     /// SIMD-accelerated matrix multiplication for 3x3 * vec3
     #[inline(always)]
     pub fn apply_matrix_simd(mat: &[f32; 12], color: [f32; 4]) -> [f32; 4] {
@@ -55,7 +83,10 @@ pub mod simd_color {
             let mask = v.simd_le(f32x4::splat(0.081));
             let linear = v / f32x4::splat(4.5);
             let curved =
-                ((v + f32x4::splat(0.099)) / f32x4::splat(1.099)).powf(f32x4::splat(1.0 / 0.45));
+                simd_powf(
+                    (v + f32x4::splat(0.099)) / f32x4::splat(1.099),
+                    f32x4::splat(1.0 / 0.45),
+                )
             mask.select(linear, curved)
         }
 
@@ -63,7 +94,7 @@ pub mod simd_color {
         pub fn linear_to_rec709_simd(v: f32x4) -> f32x4 {
             let mask = v.simd_le(f32x4::splat(0.018));
             let linear = v * f32x4::splat(4.5);
-            let curved = f32x4::splat(1.099) * v.powf(f32x4::splat(0.45)) - f32x4::splat(0.099);
+            let curved = f32x4::splat(1.099) * simd_powf(v, f32x4::splat(0.45)) - f32x4::splat(0.099);
             mask.select(linear, curved)
         }
 
@@ -128,9 +159,10 @@ pub mod simd_color {
             let mask = v.simd_lt(f32x4::splat(0.011250));
             let linear = (v - f32x4::splat(10.0f32.powf(10.0 * 0.45 - 10.0) - 1.0))
                 / f32x4::splat(10.0f32.powf(0.45) - 1.0);
-            let curved = ((v + f32x4::splat(1.0)) / f32x4::splat(10.0f32.powf(0.45) - 1.0))
-                .powf(f32x4::splat(1.0 / 0.45))
-                - f32x4::splat(1.0);
+            let curved = simd_powf(
+                (v + f32x4::splat(1.0)) / f32x4::splat(10.0f32.powf(0.45) - 1.0),
+                f32x4::splat(1.0 / 0.45),
+            ) - f32x4::splat(1.0);
             mask.select(linear, curved)
         }
 
@@ -142,7 +174,7 @@ pub mod simd_color {
 
             let mask = v.simd_lt(f32x4::splat(0.011250));
             let linear = a * v + b;
-            let curved = a * v.powf(f32x4::splat(0.45)) - f32x4::splat(1.0);
+            let curved = a * simd_powf(v, f32x4::splat(0.45)) - f32x4::splat(1.0);
             mask.select(linear, curved)
         }
 
@@ -156,7 +188,10 @@ pub mod simd_color {
             let mask2 = v.simd_lt(f32x4::splat(0.181));
 
             let r1 = (v - f32x4::splat(0.125)) / f32x4::splat(5.6);
-            let r2 = ((v - f32x4::splat(0.56)) / f32x4::splat(0.28)).powf(f32x4::splat(2.5));
+            let r2 = simd_powf(
+    (v - f32x4::splat(0.56)) / f32x4::splat(0.28),
+    f32x4::splat(2.5),
+);
 
             let mask2 = mask2 & !mask1;
             let r = mask1.select(r1, v);
@@ -172,7 +207,7 @@ pub mod simd_color {
             let mask2 = v.simd_lt(f32x4::splat(0.181));
 
             let r1 = f32x4::splat(5.6) * v + f32x4::splat(0.125);
-            let r2 = f32x4::splat(0.28) * v.powf(f32x4::splat(1.0 / 2.5)) + f32x4::splat(0.56);
+            let r2 = f32x4::splat(0.28) * simd_powf(v, f32x4::splat(1.0 / 2.5)) + f32x4::splat(0.56);
 
             let mask2_only = mask2 & !mask1;
             let r = mask1.select(f32x4::splat(5.6) * v + f32x4::splat(0.125), v);
@@ -189,9 +224,10 @@ pub mod simd_color {
             let mask = v.simd_lt(f32x4::splat(0.011250));
             let linear = (v - f32x4::splat(10.0f32.powf(10.0 * 0.45 - 10.0) - 1.0))
                 / f32x4::splat(10.0f32.powf(0.45) - 1.0);
-            let curved = ((v + f32x4::splat(1.0)) / f32x4::splat(10.0f32.powf(0.45) - 1.0))
-                .powf(f32x4::splat(1.0 / 0.45))
-                - f32x4::splat(1.0);
+            let curved = simd_powf(
+                (v + f32x4::splat(1.0)) / f32x4::splat(10.0f32.powf(0.45) - 1.0),
+                f32x4::splat(1.0 / 0.45),
+            ) - f32x4::splat(1.0);
             mask.select(linear, curved)
         }
 
@@ -204,7 +240,7 @@ pub mod simd_color {
             let mask = v.simd_lt(f32x4::splat(0.011250));
             let linear = f32x4::splat(10.0f32.powf(0.45) - 1.0) * v
                 + f32x4::splat(10.0f32.powf(10.0 * 0.45 - 10.0) - 1.0);
-            let curved = f32x4::splat(10.0f32.powf(0.45) - 1.0) * v.powf(f32x4::splat(0.45))
+            let curved = f32x4::splat(10.0f32.powf(0.45) - 1.0) * simd_powf(v, f32x4::splat(0.45))
                 - f32x4::splat(1.0);
             mask.select(linear, curved)
         }
@@ -242,7 +278,7 @@ pub mod simd_color {
 
             // Gamma
             let gamma_vec = f32x4::from_array([gamma[0], gamma[1], gamma[2], 1.0]);
-            rgb_vec = rgb_vec.powf(f32x4::from_array([gamma[0], gamma[1], gamma[2], 1.0]));
+            rgb_vec = simd_powf(rgb_vec, f32x4::from_array([gamma[0], gamma[1], gamma[2], 1.0]));
 
             // Gain
             let gain_vec = f32x4::from_array([gain[0], gain[1], gain[2], 1.0]);
@@ -316,21 +352,21 @@ pub mod simd_color {
                     let b = f32x4::from_array([chunk[0][2], chunk[1][2], chunk[2][2], chunk[3][2]]);
 
                     // sRGB to linear
-                    let r_lin = r.map(|x| {
+                    let r_lin = simd_map(r, |x| {
                         if x <= 0.04045 {
                             x / 12.92
                         } else {
                             ((x + 0.055) / 1.055).powf(2.4)
                         }
                     });
-                    let g = g.map(|x| {
+                    let g_lin = simd_map(g, |x| {
                         if x <= 0.04045 {
                             x / 12.92
                         } else {
                             ((x + 0.055) / 1.055).powf(2.4)
                         }
                     });
-                    let b = b.map(|x| {
+                    let b_lin = simd_map(b, |x| {
                         if x <= 0.04045 {
                             x / 12.92
                         } else {
@@ -339,9 +375,9 @@ pub mod simd_color {
                     });
 
                     // sRGB to XYZ (D65)
-                    let x = r_lin * 0.4124564 + g * 0.3575761 + b * 0.1804375;
-                    let y = r_lin * 0.2126729 + g * 0.7151522 + b * 0.0721750;
-                    let z = r_lin * 0.0193339 + g * 0.1191920 + b * 0.9503041;
+                    let x = r_lin * 0.4124564 + g_lin * 0.3575761 + b_lin * 0.1804375;
+                    let y = r_lin * 0.2126729 + g_lin * 0.7151522 + b_lin * 0.0721750;
+                    let z = r_lin * 0.0193339 + g_lin * 0.1191920 + b_lin * 0.9503041;
 
                     // XYZ to Lab
                     let xn = 0.95047;
