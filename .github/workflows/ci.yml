@@ -12,13 +12,17 @@ env:
 jobs:
   check:
     name: Cargo Check
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.78
-      - name: Install Linux dependencies
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -33,6 +37,74 @@ jobs:
             libswscale-dev \
             libavfilter-dev \
             libavdevice-dev
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ffmpeg cmake pkg-config openssl
+      - name: Install dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Install LLVM for libclang.dll (needed by bindgen for ffmpeg-sys-next)
+          choco install llvm --version 21.1.8 -y --no-progress
+          $llvmBin = "C:\Program Files\LLVM\bin"
+          echo "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          echo "$llvmBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+          # Install pkg-config
+          choco install pkg-config-lite -y --no-progress
+
+          # Download and extract Gyan ffmpeg shared build (pre-built, avoids vcpkg MSVC build failure)
+          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.7z"
+          $ffmpegArchive = "C:\ffmpeg-9.1-full_build-shared.7z"
+          $ffmpegDir = "C:\ffmpeg-9.1-full_build-shared"
+
+          Write-Host "Downloading Gyan ffmpeg shared build..."
+          Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegArchive -ProgressAction SilentlyContinue
+
+          Write-Host "Extracting ffmpeg..."
+          7z x $ffmpegArchive -o$ffmpegDir | Out-Null
+
+          # Create pkg-config files for ffmpeg libraries
+          $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
+          New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
+
+          $libraries = @(
+            @{name="libavutil"; version="61.0.0"; requires=""},
+            @{name="libavcodec"; version="63.0.0"; requires="libavutil"},
+            @{name="libavformat"; version="63.0.0"; requires="libavcodec libavutil"},
+            @{name="libavdevice"; version="63.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libavfilter"; version="12.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libswresample"; version="7.0.0"; requires="libavutil"},
+            @{name="libswscale"; version="10.0.0"; requires="libavutil"}
+          )
+
+          foreach ($lib in $libraries) {
+            $requires = if ($lib.requires) { "Requires: $($lib.requires)" } else { "" }
+            $content = @"
+prefix=$ffmpegDir
+exec_prefix=\${prefix}
+libdir=\${exec_prefix}/lib
+includedir=\${prefix}/include
+
+Name: $($lib.name)
+Description: FFmpeg $($lib.name -replace 'libav', '').trim() library
+Version: $($lib.version)
+$requires
+Libs: -L\${libdir} -l$($lib.name -replace 'lib', '')
+Cflags: -I\${includedir}
+"@
+            Set-Content -Path "$pkgConfigDir\$($lib.name).pc" -Value $content -Encoding UTF8
+          }
+
+          # Set PKG_CONFIG_PATH for ffmpeg-sys-next
+          echo "PKG_CONFIG_PATH=$pkgConfigDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          Write-Host "FFmpeg setup complete. PKG_CONFIG_PATH=$pkgConfigDir"
+          Write-Host "LIBCLANG_PATH=$llvmBin"
+
+          # Verify pkg-config works
+          pkg-config --libs --cflags libavutil libavcodec libavformat libavdevice libavfilter libswresample libswscale
       - name: Cache cargo
         uses: actions/cache@v4
         with:
@@ -47,13 +119,17 @@ jobs:
 
   test:
     name: Cargo Test
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.78
-      - name: Install Linux dependencies
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -68,6 +144,74 @@ jobs:
             libswscale-dev \
             libavfilter-dev \
             libavdevice-dev
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ffmpeg cmake pkg-config openssl
+      - name: Install dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Install LLVM for libclang.dll (needed by bindgen for ffmpeg-sys-next)
+          choco install llvm --version 21.1.8 -y --no-progress
+          $llvmBin = "C:\Program Files\LLVM\bin"
+          echo "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          echo "$llvmBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+          # Install pkg-config
+          choco install pkg-config-lite -y --no-progress
+
+          # Download and extract Gyan ffmpeg shared build (pre-built, avoids vcpkg MSVC build failure)
+          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.7z"
+          $ffmpegArchive = "C:\ffmpeg-9.1-full_build-shared.7z"
+          $ffmpegDir = "C:\ffmpeg-9.1-full_build-shared"
+
+          Write-Host "Downloading Gyan ffmpeg shared build..."
+          Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegArchive -ProgressAction SilentlyContinue
+
+          Write-Host "Extracting ffmpeg..."
+          7z x $ffmpegArchive -o$ffmpegDir | Out-Null
+
+          # Create pkg-config files for ffmpeg libraries
+          $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
+          New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
+
+          $libraries = @(
+            @{name="libavutil"; version="61.0.0"; requires=""},
+            @{name="libavcodec"; version="63.0.0"; requires="libavutil"},
+            @{name="libavformat"; version="63.0.0"; requires="libavcodec libavutil"},
+            @{name="libavdevice"; version="63.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libavfilter"; version="12.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libswresample"; version="7.0.0"; requires="libavutil"},
+            @{name="libswscale"; version="10.0.0"; requires="libavutil"}
+          )
+
+          foreach ($lib in $libraries) {
+            $requires = if ($lib.requires) { "Requires: $($lib.requires)" } else { "" }
+            $content = @"
+prefix=$ffmpegDir
+exec_prefix=\${prefix}
+libdir=\${exec_prefix}/lib
+includedir=\${prefix}/include
+
+Name: $($lib.name)
+Description: FFmpeg $($lib.name -replace 'libav', '').trim() library
+Version: $($lib.version)
+$requires
+Libs: -L\${libdir} -l$($lib.name -replace 'lib', '')
+Cflags: -I\${includedir}
+"@
+            Set-Content -Path "$pkgConfigDir\$($lib.name).pc" -Value $content -Encoding UTF8
+          }
+
+          # Set PKG_CONFIG_PATH for ffmpeg-sys-next
+          echo "PKG_CONFIG_PATH=$pkgConfigDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          Write-Host "FFmpeg setup complete. PKG_CONFIG_PATH=$pkgConfigDir"
+          Write-Host "LIBCLANG_PATH=$llvmBin"
+
+          # Verify pkg-config works
+          pkg-config --libs --cflags libavutil libavcodec libavformat libavdevice libavfilter libswresample libswscale
       - name: Cache cargo
         uses: actions/cache@v4
         with:
@@ -82,14 +226,18 @@ jobs:
 
   clippy:
     name: Clippy
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.78
           components: clippy
-      - name: Install Linux dependencies
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -104,6 +252,74 @@ jobs:
             libswscale-dev \
             libavfilter-dev \
             libavdevice-dev
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ffmpeg cmake pkg-config openssl
+      - name: Install dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Install LLVM for libclang.dll (needed by bindgen for ffmpeg-sys-next)
+          choco install llvm --version 21.1.8 -y --no-progress
+          $llvmBin = "C:\Program Files\LLVM\bin"
+          echo "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          echo "$llvmBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+          # Install pkg-config
+          choco install pkg-config-lite -y --no-progress
+
+          # Download and extract Gyan ffmpeg shared build (pre-built, avoids vcpkg MSVC build failure)
+          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.7z"
+          $ffmpegArchive = "C:\ffmpeg-9.1-full_build-shared.7z"
+          $ffmpegDir = "C:\ffmpeg-9.1-full_build-shared"
+
+          Write-Host "Downloading Gyan ffmpeg shared build..."
+          Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegArchive -ProgressAction SilentlyContinue
+
+          Write-Host "Extracting ffmpeg..."
+          7z x $ffmpegArchive -o$ffmpegDir | Out-Null
+
+          # Create pkg-config files for ffmpeg libraries
+          $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
+          New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
+
+          $libraries = @(
+            @{name="libavutil"; version="61.0.0"; requires=""},
+            @{name="libavcodec"; version="63.0.0"; requires="libavutil"},
+            @{name="libavformat"; version="63.0.0"; requires="libavcodec libavutil"},
+            @{name="libavdevice"; version="63.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libavfilter"; version="12.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libswresample"; version="7.0.0"; requires="libavutil"},
+            @{name="libswscale"; version="10.0.0"; requires="libavutil"}
+          )
+
+          foreach ($lib in $libraries) {
+            $requires = if ($lib.requires) { "Requires: $($lib.requires)" } else { "" }
+            $content = @"
+prefix=$ffmpegDir
+exec_prefix=\${prefix}
+libdir=\${exec_prefix}/lib
+includedir=\${prefix}/include
+
+Name: $($lib.name)
+Description: FFmpeg $($lib.name -replace 'libav', '').trim() library
+Version: $($lib.version)
+$requires
+Libs: -L\${libdir} -l$($lib.name -replace 'lib', '')
+Cflags: -I\${includedir}
+"@
+            Set-Content -Path "$pkgConfigDir\$($lib.name).pc" -Value $content -Encoding UTF8
+          }
+
+          # Set PKG_CONFIG_PATH for ffmpeg-sys-next
+          echo "PKG_CONFIG_PATH=$pkgConfigDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          Write-Host "FFmpeg setup complete. PKG_CONFIG_PATH=$pkgConfigDir"
+          Write-Host "LIBCLANG_PATH=$llvmBin"
+
+          # Verify pkg-config works
+          pkg-config --libs --cflags libavutil libavcodec libavformat libavdevice libavfilter libswresample libswscale
       - name: Cache cargo
         uses: actions/cache@v4
         with:
@@ -118,14 +334,18 @@ jobs:
 
   fmt:
     name: Rustfmt
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.78
           components: rustfmt
-      - name: Install Linux dependencies
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -140,6 +360,74 @@ jobs:
             libswscale-dev \
             libavfilter-dev \
             libavdevice-dev
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ffmpeg cmake pkg-config openssl
+      - name: Install dependencies (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Install LLVM for libclang.dll (needed by bindgen for ffmpeg-sys-next)
+          choco install llvm --version 21.1.8 -y --no-progress
+          $llvmBin = "C:\Program Files\LLVM\bin"
+          echo "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          echo "$llvmBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+          # Install pkg-config
+          choco install pkg-config-lite -y --no-progress
+
+          # Download and extract Gyan ffmpeg shared build (pre-built, avoids vcpkg MSVC build failure)
+          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.7z"
+          $ffmpegArchive = "C:\ffmpeg-9.1-full_build-shared.7z"
+          $ffmpegDir = "C:\ffmpeg-9.1-full_build-shared"
+
+          Write-Host "Downloading Gyan ffmpeg shared build..."
+          Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegArchive -ProgressAction SilentlyContinue
+
+          Write-Host "Extracting ffmpeg..."
+          7z x $ffmpegArchive -o$ffmpegDir | Out-Null
+
+          # Create pkg-config files for ffmpeg libraries
+          $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
+          New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
+
+          $libraries = @(
+            @{name="libavutil"; version="61.0.0"; requires=""},
+            @{name="libavcodec"; version="63.0.0"; requires="libavutil"},
+            @{name="libavformat"; version="63.0.0"; requires="libavcodec libavutil"},
+            @{name="libavdevice"; version="63.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libavfilter"; version="12.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libswresample"; version="7.0.0"; requires="libavutil"},
+            @{name="libswscale"; version="10.0.0"; requires="libavutil"}
+          )
+
+          foreach ($lib in $libraries) {
+            $requires = if ($lib.requires) { "Requires: $($lib.requires)" } else { "" }
+            $content = @"
+prefix=$ffmpegDir
+exec_prefix=\${prefix}
+libdir=\${exec_prefix}/lib
+includedir=\${prefix}/include
+
+Name: $($lib.name)
+Description: FFmpeg $($lib.name -replace 'libav', '').trim() library
+Version: $($lib.version)
+$requires
+Libs: -L\${libdir} -l$($lib.name -replace 'lib', '')
+Cflags: -I\${includedir}
+"@
+            Set-Content -Path "$pkgConfigDir\$($lib.name).pc" -Value $content -Encoding UTF8
+          }
+
+          # Set PKG_CONFIG_PATH for ffmpeg-sys-next
+          echo "PKG_CONFIG_PATH=$pkgConfigDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          Write-Host "FFmpeg setup complete. PKG_CONFIG_PATH=$pkgConfigDir"
+          Write-Host "LIBCLANG_PATH=$llvmBin"
+
+          # Verify pkg-config works
+          pkg-config --libs --cflags libavutil libavcodec libavformat libavdevice libavfilter libswresample libswscale
       - name: Cache cargo
         uses: actions/cache@v4
         with:
