@@ -15,6 +15,29 @@ use ffmpeg_next::util::frame::Video as VideoFrameMut;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+/// Helper to get all three planes of a video frame at once.
+/// This avoids multiple mutable borrow errors since planes are non-overlapping.
+fn get_planes_mut(frame: &mut VideoFrame) -> (&mut [u8], &mut [u8], &mut [u8]) {
+    // Planes are non-overlapping, so we can safely get multiple mutable references
+    // using raw pointers. This is safe because each plane is a separate memory region.
+    unsafe {
+        let ptr = frame.as_mut_ptr();
+        let y = frame.data_mut(0).as_mut_ptr();
+        let u = frame.data_mut(1).as_mut_ptr();
+        let v = frame.data_mut(2).as_mut_ptr();
+
+        let y_len = frame.data(0).len();
+        let u_len = frame.data(1).len();
+        let v_len = frame.data(2).len();
+
+        (
+            std::slice::from_raw_parts_mut(y, y_len),
+            std::slice::from_raw_parts_mut(u, u_len),
+            std::slice::from_raw_parts_mut(v, v_len),
+        )
+    }
+}
+
 /// Video input source
 #[derive(Debug, Clone)]
 pub enum VideoInput {
@@ -965,9 +988,7 @@ fn convert_rgb_to_yuv422(
     let y_stride = out_frame.stride(0) as usize;
     let uv_stride = out_frame.stride(1) as usize; // U and V have same stride
 
-    let y_plane = out_frame.data_mut(0);
-    let u_plane = out_frame.data_mut(1);
-    let v_plane = out_frame.data_mut(2);
+    let (y_plane, u_plane, v_plane) = get_planes_mut(out_frame);
 
     for y in 0..height {
         let y_row = y * y_stride;
@@ -1027,9 +1048,7 @@ fn convert_rgb_to_yuv444(
     let y_stride = out_frame.stride(0) as usize;
     let uv_stride = out_frame.stride(1) as usize;
 
-    let y_plane = out_frame.data_mut(0);
-    let u_plane = out_frame.data_mut(1);
-    let v_plane = out_frame.data_mut(2);
+    let (y_plane, u_plane, v_plane) = get_planes_mut(out_frame);
 
     for y in 0..height {
         let row = y * y_stride;
@@ -1083,9 +1102,7 @@ fn convert_rgb_to_yuv420(
     let y_stride = out_frame.stride(0) as usize;
     let uv_stride = out_frame.stride(1) as usize; // U and V have half width/height stride
 
-    let y_plane = out_frame.data_mut(0);
-    let u_plane = out_frame.data_mut(1);
-    let v_plane = out_frame.data_mut(2);
+    let (y_plane, u_plane, v_plane) = get_planes_mut(out_frame);
 
     for y in 0..height {
         let y_row = y * y_stride;
