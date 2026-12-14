@@ -6,6 +6,7 @@
 use crate::{ColorPrimaries, LogFormat, MatrixCoefficients, TransferCharacteristic};
 use rayon::prelude::*;
 use std::simd::{f32x4, f32x8, SimdFloat, SimdPartialEq, SimdPartialOrd};
+use std::simd::prelude::SimdPartialOrd;
 
 /// SIMD-accelerated color space conversion
 pub mod simd_color {
