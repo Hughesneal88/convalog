@@ -121,16 +121,18 @@ fn get_color_metadata(
 ) {
     let params = stream.parameters();
 
+    // Note: ffmpeg-next Parameters API may have different method names
+    // Using available methods based on ffmpeg-next API
     let color_primaries = params
-        .color_primaries()
+        .colour_primaries()
         .map(ColorPrimaries::from)
         .and_then(filter_unknown_cp);
     let transfer_characteristic = params
-        .color_trc()
+        .transfer_characteristic()
         .map(TransferCharacteristic::from)
         .and_then(filter_unknown_tc);
     let matrix_coefficients = params
-        .color_space()
+        .matrix_coefficients()
         .map(MatrixCoefficients::from)
         .and_then(filter_unknown_mc);
 
@@ -171,7 +173,8 @@ fn filter_unknown_mc(mc: MatrixCoefficients) -> Option<MatrixCoefficients> {
 /// Get duration in seconds
 fn get_duration(ictx: &Input, stream: &ffmpeg_next::Stream) -> f64 {
     // Try stream duration first
-    if let Some(duration) = stream.duration() {
+    let duration = stream.duration().unwrap_or(0);
+    if duration != 0 {
         let time_base = stream.time_base();
         // Guard against zero division
         if time_base.1 == 0 {
@@ -181,7 +184,8 @@ fn get_duration(ictx: &Input, stream: &ffmpeg_next::Stream) -> f64 {
     }
 
     // Fall back to container duration
-    if let Some(duration) = ictx.duration() {
+    let duration = ictx.duration().unwrap_or(0);
+    if duration != 0 {
         return duration as f64 / ffmpeg_next::ffi::AV_TIME_BASE as f64;
     }
 
@@ -274,7 +278,7 @@ fn detect_from_metadata(
     }
 
     // Check container format for hints (very weak)
-    if let Some(format_name) = ictx.format().name().to_str() {
+    if let Some(format_name) = ictx.format().name() {
         let fmt_lower = format_name.to_lowercase();
         if fmt_lower.contains("mov") || fmt_lower.contains("mp4") {
             // QuickTime/MOV often contains camera metadata
