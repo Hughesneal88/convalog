@@ -4,7 +4,7 @@ use crate::error::{LogConvertError, Result};
 use crate::metadata::{
     ColorPrimaries, LogFormat, MatrixCoefficients, TransferCharacteristic, VideoMetadata,
 };
-use ffmpeg_next::format::context::Input;
+use ffmpeg_next::format::Input;
 use ffmpeg_next::media::Type;
 use ffmpeg_next::DictionaryRef;
 use std::path::Path;
@@ -68,7 +68,7 @@ pub fn probe(path: &Path) -> Result<VideoMetadata> {
 /// Get bit depth from codec parameters
 fn get_bit_depth(params: &ffmpeg_next::codec::Parameters) -> u8 {
     // Try to get bit depth from the format
-    let format = params.format();
+    let format = params.fmt();
     match format {
         ffmpeg_next::format::Pixel::YUV420P10LE
         | ffmpeg_next::format::Pixel::YUV422P10LE
