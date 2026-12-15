@@ -1228,11 +1228,14 @@ fn preserve_metadata(ictx: &Input, octx: &mut Output) -> Result<()> {
                 chapter.time_base(),
                 chapter.start(),
                 chapter.end(),
+                "", // title (empty string as default)
             )
             .map_err(|e| LogConvertError::Pipeline(format!("Failed to add chapter: {}", e)))?;
-        out_chapter.set_metadata(chapter.metadata()).map_err(|e| {
-            LogConvertError::Pipeline(format!("Failed to set chapter metadata: {}", e))
-        })?;
+
+        // Set chapter metadata - set_metadata takes key and value, returns ()
+        for (key, value) in chapter.metadata().iter() {
+            out_chapter.set_metadata(key, value);
+        }
     }
 
     // Copy side data (timecode, etc.) from video stream
