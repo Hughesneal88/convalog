@@ -4,15 +4,29 @@ use crate::error::{LogConvertError, Result};
 use crate::metadata::{
     ColorPrimaries, LogFormat, MatrixCoefficients, TransferCharacteristic, VideoMetadata,
 };
-use ffmpeg_next::format::Input;
+use ffmpeg_next::format::context::Input;
+use ffmpeg_next::format::context::Input as InputContext;
+use ffmpeg_next::ffi;
 use ffmpeg_next::media::Type;
 use ffmpeg_next::DictionaryRef;
 use std::path::Path;
 
 /// Probe a video file and extract metadata
 pub fn probe(path: &Path) -> Result<VideoMetadata> {
-    // Open the input file - use Input::wrap with a context or try different approach
-    let ictx = ffmpeg_next::format::context::Input::open(path).map_err(LogConvertError::Ffmpeg)?;
+    // Open the input file - use Input::wrap with a context
+    let path_cstr = std::ffi::CString::new(path.to_str().unwrap_or("")).map_err(|_| LogConvertError::InvalidPath)?;
+    let mut ptr: *mut ffmpeg_next::ffi::AVFormatContext = std::ptr::null_mut();
+    unsafe {
+        let ret = ffmpeg_next::ffi::avformat_open_input(&mut ptr, path_cstr.as_ptr(), std::ptr::null(), std::ptr::null_mut());
+        if ret < 0 {
+            return Err(LogConvertError::Ffmpeg);
+        }
+    }
+    let ictx = InputContext::wrap(ptr);
+
+    // Find stream info (this populates codec parameters, etc.)
+    ictx.find_stream_info(None)
+        .map_err(LogConvertError::Ffmpeg)?;
 
     // Find the first video stream
     let video_stream = ictx
@@ -68,7 +82,7 @@ pub fn probe(path: &Path) -> Result<VideoMetadata> {
 /// Get bit depth from codec parameters
 fn get_bit_depth(params: &ffmpeg_next::codec::Parameters) -> u8 {
     // Try to get bit depth from the format
-    let format = params.fmt();
+    let format = params.format();
     match format {
         ffmpeg_next::format::Pixel::YUV420P10LE
         | ffmpeg_next::format::Pixel::YUV422P10LE
