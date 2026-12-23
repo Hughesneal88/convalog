@@ -64,7 +64,8 @@ jobs:
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install ffmpeg cmake pkg-config openssl
+          brew install ffmpeg@8 cmake pkg-config openssl
+          echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg@8)/lib/pkgconfig" >> "$GITHUB_ENV"
 
       - name: Install dependencies (Windows)
         if: runner.os == 'Windows'
@@ -79,12 +80,12 @@ jobs:
           $env:LIBCLANG_PATH = $llvmBin
 
           # Install pkg-config (correct Chocolatey package name)
-          choco install pkg-config -y --no-progress
+          choco install pkgconfiglite -y --no-progress
 
           # Download and extract Gyan ffmpeg shared build (pre-built, avoids vcpkg MSVC build failure)
-          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.7z"
-          $ffmpegArchive = "C:\ffmpeg-9.1-full_build-shared.7z"
-          $ffmpegDir = "C:\ffmpeg-9.1-full_build-shared"
+          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-8.1-full_build-shared.7z"
+          $ffmpegArchive = "C:\ffmpeg-8.1-full_build-shared.7z"
+          $ffmpegDir = "C:\ffmpeg-8.1-full_build-shared"
 
           Write-Host "Downloading Gyan ffmpeg shared build..."
           Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegArchive -ProgressAction SilentlyContinue
@@ -97,13 +98,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path $pkgConfigDir | Out-Null
 
           $libraries = @(
-            @{name="libavutil"; version="61.0.0"; requires=""},
-            @{name="libavcodec"; version="63.0.0"; requires="libavutil"},
-            @{name="libavformat"; version="63.0.0"; requires="libavcodec libavutil"},
-            @{name="libavdevice"; version="63.0.0"; requires="libavformat libavcodec libavutil"},
-            @{name="libavfilter"; version="12.0.0"; requires="libavformat libavcodec libavutil"},
-            @{name="libswresample"; version="7.0.0"; requires="libavutil"},
-            @{name="libswscale"; version="10.0.0"; requires="libavutil"}
+            @{name="libavutil"; version="60.0.0"; requires=""},
+            @{name="libavcodec"; version="62.0.0"; requires="libavutil"},
+            @{name="libavformat"; version="62.0.0"; requires="libavcodec libavutil"},
+            @{name="libavdevice"; version="62.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libavfilter"; version="11.0.0"; requires="libavformat libavcodec libavutil"},
+            @{name="libswresample"; version="6.0.0"; requires="libavutil"},
+            @{name="libswscale"; version="9.0.0"; requires="libavutil"}
           )
 
           foreach ($lib in $libraries) {
@@ -118,6 +119,10 @@ jobs:
           # Set PKG_CONFIG_PATH for ffmpeg-sys-next - both in current shell and GITHUB_ENV
           $env:PKG_CONFIG_PATH = $pkgConfigDir
           echo "PKG_CONFIG_PATH=$pkgConfigDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          # Make the FFmpeg DLLs available at run time
+          $env:PATH = "$ffmpegDir\bin;$env:PATH"
+          echo "$ffmpegDir\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
           Write-Host "FFmpeg setup complete. PKG_CONFIG_PATH=$pkgConfigDir"
           Write-Host "LIBCLANG_PATH=$llvmBin"
