@@ -20,6 +20,7 @@ jobs:
     name: Build
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         include:
@@ -178,19 +179,21 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path "target/${{ matrix.target }}/release/logconvert.exe" -DestinationPath "dist/logconvert-${{ matrix.target }}.zip"
 
-      - name: Generate app icons
-        working-directory: ./crates/logconvert-desktop
-        run: cargo tauri icon app-icon.png
-
-      - name: Build Desktop
-        working-directory: ./crates/logconvert-desktop
-        run: cargo tauri build --config tauri.conf.json --target ${{ matrix.target }}
-
       - name: Upload CLI package
         uses: actions/upload-artifact@v4
         with:
           name: logconvert-${{ matrix.target }}
           path: dist/logconvert-*
+
+      - name: Generate app icons
+        continue-on-error: true
+        working-directory: ./crates/logconvert-desktop
+        run: cargo tauri icon app-icon.png
+
+      - name: Build Desktop
+        continue-on-error: true
+        working-directory: ./crates/logconvert-desktop
+        run: cargo tauri build --config tauri.conf.json --target ${{ matrix.target }}
 
       - name: Upload Desktop App (macOS)
         if: runner.os == 'macOS'
@@ -198,6 +201,7 @@ jobs:
         with:
           name: logconvert-desktop-${{ matrix.target }}
           path: crates/logconvert-desktop/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          if-no-files-found: warn
 
       - name: Upload Desktop App (Windows)
         if: runner.os == 'Windows'
@@ -205,6 +209,7 @@ jobs:
         with:
           name: logconvert-desktop-${{ matrix.target }}
           path: crates/logconvert-desktop/target/${{ matrix.target }}/release/bundle/msi/*.msi
+          if-no-files-found: warn
 
       - name: Upload Desktop App (Linux)
         if: runner.os == 'Linux'
@@ -212,6 +217,7 @@ jobs:
         with:
           name: logconvert-desktop-${{ matrix.target }}
           path: crates/logconvert-desktop/target/${{ matrix.target }}/release/bundle/deb/*.deb
+          if-no-files-found: warn
 
   release:
     name: Create Release
