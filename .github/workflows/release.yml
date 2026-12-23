@@ -151,7 +151,7 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
+        run:         cargo install tauri-cli --version "^2" --locked --force
 
       - name: Install frontend dependencies
         working-directory: ./crates/logconvert-desktop/app
