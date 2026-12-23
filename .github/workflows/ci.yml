@@ -86,7 +86,7 @@ jobs:
             $libName = $lib.name
             $description = "FFmpeg $($libName -replace 'libav', '').trim() library"
             $version = $lib.version
-            $content = "prefix=$ffmpegDir`nexe_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
+            $content = "prefix=$ffmpegDir`nexec_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
             Set-Content -Path "$pkgConfigDir\$libName.pc" -Value $content -Encoding UTF8
           }
 
@@ -191,7 +191,7 @@ jobs:
             $libName = $lib.name
             $description = "FFmpeg $($libName -replace 'libav', '').trim() library"
             $version = $lib.version
-            $content = "prefix=$ffmpegDir`nexe_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
+            $content = "prefix=$ffmpegDir`nexec_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
             Set-Content -Path "$pkgConfigDir\$libName.pc" -Value $content -Encoding UTF8
           }
 
@@ -297,7 +297,7 @@ jobs:
             $libName = $lib.name
             $description = "FFmpeg $($libName -replace 'libav', '').trim() library"
             $version = $lib.version
-            $content = "prefix=$ffmpegDir`nexe_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
+            $content = "prefix=$ffmpegDir`nexec_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
             Set-Content -Path "$pkgConfigDir\$libName.pc" -Value $content -Encoding UTF8
           }
 
@@ -403,7 +403,7 @@ jobs:
             $libName = $lib.name
             $description = "FFmpeg $($libName -replace 'libav', '').trim() library"
             $version = $lib.version
-            $content = "prefix=$ffmpegDir`nexe_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
+            $content = "prefix=$ffmpegDir`nexec_prefix=`${prefix}`nlibdir=`${exec_prefix}/lib`nincludedir=`${prefix}/include`n`nName: $libName`nDescription: $description`nVersion: $version`n$requires`nLibs: -L`${libdir} -l$($libName -replace 'lib', '')`nCflags: -I`${includedir}"
             Set-Content -Path "$pkgConfigDir\$libName.pc" -Value $content -Encoding UTF8
           }
 
