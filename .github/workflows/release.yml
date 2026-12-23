@@ -83,8 +83,8 @@ jobs:
           choco install pkgconfiglite -y --no-progress
 
           # Download and extract Gyan ffmpeg shared build (pre-built, avoids vcpkg MSVC build failure)
-          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-8.1-full_build-shared.7z"
-          $ffmpegArchive = "C:\ffmpeg-8.1-full_build-shared.7z"
+          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-8.1-full_build-shared.zip"
+          $ffmpegArchive = "C:\ffmpeg-8.1-full_build-shared.zip"
           $ffmpegDir = "C:\ffmpeg-8.1-full_build-shared"
 
           Write-Host "Downloading Gyan ffmpeg shared build..."
@@ -92,8 +92,7 @@ jobs:
           if (-not (Test-Path $ffmpegArchive) -or (Get-Item $ffmpegArchive).Length -lt 1MB) { throw "FFmpeg download failed" }
 
           Write-Host "Extracting ffmpeg..."
-          7z x $ffmpegArchive -o$ffmpegDir | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "Failed to extract FFmpeg" }
+          Expand-Archive -Path $ffmpegArchive -DestinationPath $ffmpegDir -Force
           $ffmpegDir = Join-Path $ffmpegDir "ffmpeg-8.1-full_build-shared"
           if (-not (Test-Path "$ffmpegDir\include\libavutil\avutil.h")) {
             Write-Host "Extracted tree:"
