@@ -94,9 +94,12 @@ jobs:
           Write-Host "Extracting ffmpeg..."
           7z x $ffmpegArchive -o$ffmpegDir | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "Failed to extract FFmpeg" }
-          $avutilHeader = Get-ChildItem -Path $ffmpegDir -Recurse -Filter avutil.h | Select-Object -First 1
-          if (-not $avutilHeader) { throw "Could not find avutil.h after extracting FFmpeg" }
-          $ffmpegDir = $avutilHeader.Directory.Parent.Parent.FullName
+          $ffmpegDir = Join-Path $ffmpegDir "ffmpeg-8.1-full_build-shared"
+          if (-not (Test-Path "$ffmpegDir\include\libavutil\avutil.h")) {
+            Write-Host "Extracted tree:"
+            Get-ChildItem -Path "C:\ffmpeg-8.1-full_build-shared" -Depth 2 | Select-Object FullName
+            throw "avutil.h not found after extracting FFmpeg"
+          }
 
           # Create pkg-config files for ffmpeg libraries (no here-string to avoid YAML conflict)
           $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
