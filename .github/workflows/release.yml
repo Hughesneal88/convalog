@@ -22,20 +22,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            artifact_name: logconvert
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            artifact_name: logconvert.exe
           - os: macos-latest
             target: x86_64-apple-darwin
-            artifact_name: logconvert
           - os: macos-latest
             target: aarch64-apple-darwin
-            artifact_name: logconvert
     steps:
       - name: Checkout
         uses: actions/checkout@v4
