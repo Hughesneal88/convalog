@@ -178,6 +178,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path "target/${{ matrix.target }}/release/logconvert.exe" -DestinationPath "dist/logconvert-${{ matrix.target }}.zip"
 
+      - name: Generate app icons
+        working-directory: ./crates/logconvert-desktop
+        run: cargo tauri icon app-icon.png
+
       - name: Build Desktop
         working-directory: ./crates/logconvert-desktop
         run: cargo tauri build --config tauri.conf.json --target ${{ matrix.target }}
