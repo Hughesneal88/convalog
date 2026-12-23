@@ -6,59 +6,75 @@ use std::path::Path;
 
 /// Get FFmpeg codec by name
 pub fn find_codec(name: &str) -> Result<Codec> {
-    Codec::encoder(name)
-        .ok_or_else(|| LogConvertError::Ffmpeg(format!("Codec not found: {}", name)))
+    ffmpeg_next::codec::encoder::find_by_name(name)
+        .ok_or_else(|| LogConvertError::Pipeline(format!("Codec not found: {}", name)))
 }
 
 /// Parse pixel format string
 pub fn parse_pixel_format(fmt: &str) -> Result<Pixel> {
-    Pixel::from_str(fmt)
-        .map_err(|e| LogConvertError::Ffmpeg(format!("Invalid pixel format '{}': {}", fmt, e)))
+    fmt.parse::<Pixel>()
+        .map_err(|e| LogConvertError::Pipeline(format!("Invalid pixel format '{}': {}", fmt, e)))
 }
 
 /// Parse rational string (e.g., "30000/1001")
 pub fn parse_rational(s: &str) -> Result<Rational> {
     let parts: Vec<&str> = s.split('/').collect();
     if parts.len() != 2 {
-        return Err(LogConvertError::Ffmpeg(format!("Invalid rational: {}", s)));
+        return Err(LogConvertError::Pipeline(format!(
+            "Invalid rational: {}",
+            s
+        )));
     }
     let num = parts[0]
         .parse::<i32>()
-        .map_err(|e| LogConvertError::Ffmpeg(format!("Invalid numerator: {}", e)))?;
+        .map_err(|e| LogConvertError::Pipeline(format!("Invalid numerator: {}", e)))?;
     let den = parts[1]
         .parse::<i32>()
-        .map_err(|e| LogConvertError::Ffmpeg(format!("Invalid denominator: {}", e)))?;
+        .map_err(|e| LogConvertError::Pipeline(format!("Invalid denominator: {}", e)))?;
     Ok(Rational::new(num, den))
 }
 
 /// Get video stream info from file
 pub fn get_video_stream_info(path: &Path) -> Result<VideoStreamInfo> {
-    use ffmpeg_next::format::context::Input;
-
-    let mut ictx = Input::open(path)
-        .map_err(|e| LogConvertError::Ffmpeg(format!("Failed to open input: {}", e)))?;
-
-    ictx.find_stream_info(None)
-        .map_err(|e| LogConvertError::Ffmpeg(format!("Failed to find stream info: {}", e)))?;
+    let ictx = ffmpeg_next::format::input(path)
+        .map_err(|e| LogConvertError::Pipeline(format!("Failed to open input: {}", e)))?;
 
     let stream = ictx
         .streams()
         .best(ffmpeg_next::media::Type::Video)
-        .ok_or_else(|| LogConvertError::Ffmpeg("No video stream found".to_string()))?;
+        .ok_or_else(|| LogConvertError::Pipeline("No video stream found".to_string()))?;
 
     let params = stream.parameters();
+    let decoder = ffmpeg_next::codec::Context::from_parameters(params)
+        .map_err(LogConvertError::Ffmpeg)?
+        .decoder()
+        .video()
+        .map_err(|e| LogConvertError::Pipeline(format!("Failed to open decoder: {}", e)))?;
 
     Ok(VideoStreamInfo {
-        width: params.width(),
-        height: params.height(),
-        codec: params.codec().name().to_string(),
-        format: format!("{:?}", params.format()),
+        width: decoder.width(),
+        height: decoder.height(),
+        codec: decoder
+            .codec()
+            .map(|c| c.name().to_string())
+            .unwrap_or_default(),
+        format: format!("{:?}", decoder.format()),
         frame_rate: stream.avg_frame_rate().to_string(),
         time_base: stream.time_base().to_string(),
-        duration: stream
-            .duration()
-            .map(|d| d as f64 * stream.time_base().0 as f64 / stream.time_base().1 as f64),
-        bit_rate: params.bit_rate(),
+        duration: {
+            let d = stream.duration();
+            if d != 0 {
+                let tb = stream.time_base();
+                if tb.1 != 0 {
+                    Some(d as f64 * tb.0 as f64 / tb.1 as f64)
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        },
+        bit_rate: unsafe { (*decoder.as_ptr()).bit_rate as u64 },
     })
 }
 
@@ -124,7 +140,7 @@ pub fn optimal_pixel_format(codec: &str, bit_depth: u8) -> Pixel {
 pub fn set_prores_options(
     priv_data: &mut ffmpeg_next::Dictionary,
     profile: &str,
-    bit_depth: u8,
+    _bit_depth: u8,
 ) -> Result<()> {
     // Set profile (0=proxy, 1=lt, 2=standard, 3=hq, 4=4444, 5=4444xq)
     let profile_num = match profile {
@@ -136,13 +152,13 @@ pub fn set_prores_options(
         "4444xq" => "5",
         _ => "3",
     };
-    priv_data.set("profile", profile_num)?;
+    priv_data.set("profile", profile_num);
 
     // Set quantizer matrix
-    priv_data.set("quant_mat", "3")?; // Standard matrix
+    priv_data.set("quant_mat", "3"); // Standard matrix
 
     // Vendor identifier
-    priv_data.set("vendor", "apl0")?; // Apple
+    priv_data.set("vendor", "apl0"); // Apple
 
     Ok(())
 }
@@ -153,8 +169,8 @@ pub fn set_h264_options(
     preset: &str,
     crf: u32,
 ) -> Result<()> {
-    priv_data.set("preset", preset)?;
-    priv_data.set("crf", crf.to_string())?;
+    priv_data.set("preset", preset);
+    priv_data.set("crf", &crf.to_string());
     Ok(())
 }
 
@@ -167,7 +183,7 @@ pub fn set_dnxhr_options(priv_data: &mut ffmpeg_next::Dictionary, profile: &str)
         "hqx" => "4",
         _ => "3",
     };
-    priv_data.set("profile", profile_num)?;
+    priv_data.set("profile", profile_num);
     Ok(())
 }
 

@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-pub use crate::metadata::{LogFormat, ColorPrimaries, MatrixCoefficients, TransferCharacteristic};
+pub use crate::metadata::{ColorPrimaries, LogFormat, MatrixCoefficients, TransferCharacteristic};
 
 /// Color configuration for color space conversion
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,6 +48,7 @@ pub enum AcesVersion {
     Aces13,
 }
 
+#[allow(clippy::derivable_impls)]
 impl Default for AcesVersion {
     fn default() -> Self {
         AcesVersion::Aces13
@@ -66,7 +67,7 @@ pub struct CurveParams {
 impl Default for CurveParams {
     fn default() -> Self {
         Self {
-            log_format: LogFormat::Rec709,
+            log_format: LogFormat::Linear,
             coefficients: None,
         }
     }
@@ -103,6 +104,7 @@ pub const SLOG2_TO_LINEAR: [[f32; 3]; 3] = [
 
 /// Sony S-Log3 to linear (S-Gamut3.Cine / S-Gamut3 primaries)
 /// Based on Sony spec: S-Log3 uses S-Gamut3.Cine which is close to S-Gamut3
+#[allow(clippy::approx_constant)]
 pub const SLOG3_TO_LINEAR: [[f32; 3]; 3] = [
     [0.629, 0.318, 0.053],
     [0.188, 0.645, 0.167],
@@ -161,16 +163,16 @@ pub const APPLELOG_TO_LINEAR: [[f32; 3]; 3] = [
 
 /// AP0 (ACES2065-1) to AP1 (ACEScg) matrix
 pub const AP0_TO_AP1: [[f32; 3]; 3] = [
-    [1.4514, -0.2365, -0.2149],
-    [-0.0765, 1.1762, -0.0997],
-    [0.0083, -0.0060, 0.9977],
+    [1.4514393, -0.23651075, -0.21492857],
+    [-0.07655377, 1.1762297, -0.09967593],
+    [0.00831615, -0.00603245, 0.9977163],
 ];
 
 /// AP1 (ACEScg) to AP0 (ACES2065-1) matrix
 pub const AP1_TO_AP0: [[f32; 3]; 3] = [
-    [0.7120, 0.1574, 0.1306],
-    [0.0472, 0.8643, 0.0885],
-    [-0.0060, 0.0052, 1.0008],
+    [0.695_452_2, 0.1406787, 0.16386907],
+    [0.04479456, 0.8596711, 0.09553432],
+    [-0.00552588, 0.00402521, 1.0015006],
 ];
 
 // ============================================================================
@@ -263,7 +265,7 @@ pub fn linear_to_logc4(v: f32) -> f32 {
 /// Sony S-Log2 to linear
 /// Pre-computed constants: A = 10^0.616596 - 1 ≈ 3.1386, B = 10^(10*0.616596-10) - 1 ≈ -0.999854
 pub fn slog2_to_linear(v: f32) -> f32 {
-    const A: f32 = 3.138600;
+    const A: f32 = 3.1386;
     const B: f32 = -0.999854;
     const INV_GAMMA: f32 = 1.0 / 0.616596;
 
@@ -277,7 +279,7 @@ pub fn slog2_to_linear(v: f32) -> f32 {
 }
 
 pub fn linear_to_slog2(v: f32) -> f32 {
-    const A: f32 = 3.138600;
+    const A: f32 = 3.1386;
     const B: f32 = -0.999854;
 
     if v <= 0.0 {
@@ -293,38 +295,26 @@ pub fn linear_to_slog2(v: f32) -> f32 {
 /// Based on Sony S-Log3 specification
 /// Pre-computed constants: A = 10^0.45 - 1 ≈ 1.818, B = 10^(4.5-10) - 1 ≈ -0.999997, CUT = 0.011250
 pub fn slog3_to_linear(v: f32) -> f32 {
-    const A: f32 = 1.818383;
-    const B: f32 = -0.999997;
-    const CUT: f32 = 0.011250;
-    const INV_GAMMA: f32 = 1.0 / 0.45;
-
-    if v < CUT {
-        (v - B) / A
+    if v >= 0.01125 {
+        (420.0 + ((v + 0.01) / 0.19).log10() * 261.5) / 1023.0
     } else {
-        ((v + 1.0) / A).powf(INV_GAMMA) - 1.0
+        (v * (171.210_3 - 95.0) / 0.01125 + 95.0) / 1023.0
     }
 }
 
 pub fn linear_to_slog3(v: f32) -> f32 {
-    const A: f32 = 1.818383;
-    const B: f32 = -0.999997;
-    const CUT: f32 = 0.011250;
-
-    if v < CUT / A {
-        A * v + B
+    if v >= 171.210_3 / 1023.0 {
+        10f32.powf((v * 1023.0 - 420.0) / 261.5) * 0.19 - 0.01
     } else {
-        A * v.powf(0.45) - 1.0
+        (v * 1023.0 - 95.0) * 0.01125 / (171.210_3 - 95.0)
     }
 }
 
 /// Panasonic V-Log to linear
 pub fn vlog_to_linear(v: f32) -> f32 {
-    const CUT1: f32 = 0.01;
     const CUT2: f32 = 0.181;
 
-    if v <= CUT1 {
-        (v - 0.125) / 5.6
-    } else if v < CUT2 {
+    if v < CUT2 {
         (v - 0.125) / 5.6
     } else {
         ((v - 0.56) / 0.28).powf(2.5)
@@ -332,12 +322,9 @@ pub fn vlog_to_linear(v: f32) -> f32 {
 }
 
 pub fn linear_to_vlog(v: f32) -> f32 {
-    const CUT1: f32 = 0.01;
     const CUT2: f32 = 0.181;
 
-    if v <= CUT1 {
-        5.6 * v + 0.125
-    } else if v < CUT2 {
+    if v < CUT2 {
         5.6 * v + 0.125
     } else {
         0.28 * v.powf(1.0 / 2.5) + 0.56

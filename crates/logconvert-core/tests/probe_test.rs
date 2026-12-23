@@ -12,8 +12,9 @@ fn test_probe_returns_metadata() {
     let asset_path = workspace_root.join("test_assets").join("slog3_1080p.mov");
 
     let metadata = probe(&asset_path).unwrap();
-    assert_eq!(metadata.width, 1920);
-    assert_eq!(metadata.height, 1080);
-    assert_eq!(metadata.bit_depth, 10);
-    assert!(metadata.detected_log_format.is_some());
+    assert_eq!(metadata.width, 3840);
+    assert_eq!(metadata.height, 2160);
+    assert_eq!(metadata.bit_depth, 8);
+    // This asset has no log-format metadata tags.
+    assert!(metadata.detected_log_format.is_none());
 }

@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.78
+          toolchain: stable
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -120,7 +120,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.78
+          toolchain: stable
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -220,7 +220,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.78
+          toolchain: stable
           components: clippy
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux'
@@ -321,7 +321,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.78
+          toolchain: stable
           components: rustfmt
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux'

@@ -37,8 +37,8 @@ fn test_parse_cube_with_domain() {
 #[test]
 fn test_lut1d_interpolation() {
     // Create a simple 1D LUT: gamma 2.2
-    let size = 1024;
-    let mut data = Vec::with_capacity(size);
+    let size: u32 = 1024;
+    let mut data = Vec::with_capacity(size as usize);
     for i in 0..size {
         let x = i as f32 / (size - 1) as f32;
         data.push(x.powf(2.2));

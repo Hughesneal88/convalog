@@ -136,7 +136,6 @@ pub fn parse_cube(data: &[u8]) -> Result<Lut3D> {
                         .parse()
                         .map_err(|e| LogConvertError::Lut(format!("Invalid B value: {}", e)))?;
                     values.push([r, g, b]);
-                    data_started = true;
                 }
             }
         }
@@ -210,7 +209,7 @@ pub fn parse_cube_1d(data: &[u8]) -> Result<Lut1D> {
             }
             _ => {
                 // Data line - single float value
-                if parts.len() >= 1 {
+                if !parts.is_empty() {
                     let v = parts[0]
                         .parse()
                         .map_err(|e| LogConvertError::Lut(format!("Invalid value: {}", e)))?;
@@ -411,7 +410,8 @@ pub fn to_cube(lut: &Lut3D) -> String {
         lut.domain_max[0], lut.domain_max[1], lut.domain_max[2]
     ));
 
-    for (_i, &[r, g, b]) in lut.data.iter().enumerate() {
+    for color in &lut.data {
+        let [r, g, b] = *color;
         output.push_str(&format!("{} {} {}\n", r, g, b));
     }
 

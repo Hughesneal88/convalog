@@ -1,7 +1,7 @@
 //! Tests for color space types and ACES/OCIO integration
 
 use logconvert_core::ocio::apply_ocio_transform;
-use logconvert_core::{AcesVersion, ColorConfig, LogFormat};
+use logconvert_core::{AcesVersion, ColorConfig, CurveParams, LogFormat};
 
 #[test]
 fn test_log_format_conversion_matrices() {
@@ -45,10 +45,10 @@ fn test_log_format_matrices_ap0_ap1() {
 
     // Verify they are inverses (approximately)
     let identity = multiply_matrices(&ap0_to_ap1, &ap1_to_ap0);
-    for i in 0..3 {
-        for j in 0..3 {
+    for (i, row) in identity.iter().enumerate() {
+        for (j, &val) in row.iter().enumerate() {
             let expected = if i == j { 1.0 } else { 0.0 };
-            assert!((identity[i][j] - expected).abs() < 0.01);
+            assert!((val - expected).abs() < 0.01);
         }
     }
 }

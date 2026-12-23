@@ -4,16 +4,20 @@ use logconvert_core::color::ColorConfig;
 use logconvert_core::color::LogFormat;
 use logconvert_core::grade::GradeParams;
 use logconvert_core::lut::Lut3D;
-use logconvert_core::pipeline::{
-    convert, Codec, Container, ConversionPipeline, OutputConfig, VideoInput,
-};
-use std::path::Path;
+use logconvert_core::pipeline::{convert, Codec, ConversionPipeline, OutputConfig, VideoInput};
 
 #[test]
 fn test_pipeline_slog3_to_logc() {
     let pipeline = ConversionPipeline {
-        input: VideoInput::File("test_assets/slog3_1080p.mov".into()),
+        input: VideoInput::File(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../test_assets/small_slog3.mov"
+            )
+            .into(),
+        ),
         target_log: LogFormat::LogC3,
+        input_log: None,
         color_config: ColorConfig::Custom {
             matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             curve: logconvert_core::color::CurveParams::default(),
@@ -30,8 +34,15 @@ fn test_pipeline_slog3_to_logc() {
 #[test]
 fn test_pipeline_with_grade() {
     let pipeline = ConversionPipeline {
-        input: VideoInput::File("test_assets/slog3_1080p.mov".into()),
+        input: VideoInput::File(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../test_assets/small_slog3.mov"
+            )
+            .into(),
+        ),
         target_log: LogFormat::LogC3,
+        input_log: None,
         color_config: ColorConfig::Custom {
             matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             curve: logconvert_core::color::CurveParams::default(),
@@ -51,8 +62,15 @@ fn test_pipeline_with_grade() {
 fn test_pipeline_with_lut() {
     let lut = Lut3D::identity(33);
     let pipeline = ConversionPipeline {
-        input: VideoInput::File("test_assets/slog3_1080p.mov".into()),
+        input: VideoInput::File(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../test_assets/small_slog3.mov"
+            )
+            .into(),
+        ),
         target_log: LogFormat::Rec709,
+        input_log: None,
         color_config: ColorConfig::Custom {
             matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             curve: logconvert_core::color::CurveParams::default(),
@@ -68,8 +86,15 @@ fn test_pipeline_with_lut() {
 #[test]
 fn test_pipeline_metadata_preservation() {
     let pipeline = ConversionPipeline {
-        input: VideoInput::File("test_assets/slog3_1080p.mov".into()),
+        input: VideoInput::File(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../test_assets/small_slog3.mov"
+            )
+            .into(),
+        ),
         target_log: LogFormat::LogC3,
+        input_log: None,
         color_config: ColorConfig::Custom {
             matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             curve: logconvert_core::color::CurveParams::default(),

@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 use clap::Parser;
-use logconvert_cli::commands::{Args, Commands};
+use logconvert_cli::commands::Args;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[tokio::main]

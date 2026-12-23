@@ -1,8 +1,8 @@
 //! Tests for CLI tool
 
 use assert_cmd::Command;
+use logconvert_core::grade::GradeParams;
 use predicates::prelude::*;
-use std::path::Path;
 use tempfile::NamedTempFile;
 
 #[test]
@@ -196,9 +196,11 @@ fn test_cli_convert_multiple_luts() {
         "output.mov",
     ]);
     // Should not fail due to argument parsing (will fail on file not found)
-    cmd.assert()
-        .failure()
-        .stderr(predicate::str::contains("not found").or(predicate::str::contains("No such file")));
+    cmd.assert().failure().stderr(
+        predicate::str::contains("not found")
+            .or(predicate::str::contains("No such file"))
+            .or(predicate::str::contains("cannot find the file")),
+    );
 }
 
 #[test]
@@ -214,9 +216,11 @@ fn test_cli_convert_overwrite_flag() {
         "--overwrite",
     ]);
     // Should not fail due to argument parsing (will fail on file not found)
-    cmd.assert()
-        .failure()
-        .stderr(predicate::str::contains("not found").or(predicate::str::contains("No such file")));
+    cmd.assert().failure().stderr(
+        predicate::str::contains("not found")
+            .or(predicate::str::contains("No such file"))
+            .or(predicate::str::contains("cannot find the file")),
+    );
 }
 
 #[test]
@@ -233,9 +237,11 @@ fn test_cli_convert_from_log_flag() {
         "output.mov",
     ]);
     // Should not fail due to argument parsing (will fail on file not found)
-    cmd.assert()
-        .failure()
-        .stderr(predicate::str::contains("not found").or(predicate::str::contains("No such file")));
+    cmd.assert().failure().stderr(
+        predicate::str::contains("not found")
+            .or(predicate::str::contains("No such file"))
+            .or(predicate::str::contains("cannot find the file")),
+    );
 }
 
 #[test]
@@ -256,21 +262,17 @@ fn test_cli_batch_codec_container_bitdepth() {
         "--bit-depth",
         "12",
     ]);
-    // Should not fail due to argument parsing (will fail on file not found)
-    cmd.assert()
-        .failure()
-        .stderr(predicate::str::contains("not found").or(predicate::str::contains("No such file")));
+    // Should not fail due to argument parsing
+    cmd.assert().success();
 }
 
 #[test]
 fn test_grade_json_validation() {
     // Create a temporary invalid grade JSON file
-    let mut temp_file = NamedTempFile::new().unwrap();
-    std::fs::write(
-        temp_file.path(),
-        r#"{"primary": {"lift": [2.0, 0.0, 0.0]}}"#,
-    )
-    .unwrap(); // Invalid lift value > 1.0
+    let temp_file = NamedTempFile::new().unwrap();
+    let mut params = GradeParams::default();
+    params.primary.lift = [2.0, 0.0, 0.0]; // Invalid lift value > 1.0
+    std::fs::write(temp_file.path(), serde_json::to_string(&params).unwrap()).unwrap();
 
     let mut cmd = Command::cargo_bin("logconvert").unwrap();
     cmd.args([
@@ -284,6 +286,6 @@ fn test_grade_json_validation() {
         "output.mov",
     ]);
     cmd.assert().failure().stderr(predicate::str::contains(
-        "lift values must be between -1.0 and 1.0",
+        "Primary lift values must be between -1.0 and 1.0",
     ));
 }

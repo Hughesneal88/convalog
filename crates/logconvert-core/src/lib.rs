@@ -1,5 +1,4 @@
 //! logconvert-core - Core engine for LogConvert
-#![feature(portable_simd)]
 
 pub mod color;
 pub mod error;
@@ -11,7 +10,6 @@ pub mod metadata;
 pub mod ocio;
 pub mod pipeline;
 pub mod probe;
-pub mod simd_color;
 
 pub use color::{AcesVersion, ColorConfig, CurveParams};
 pub use error::{LogConvertError, Result};

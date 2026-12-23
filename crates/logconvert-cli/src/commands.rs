@@ -1,13 +1,25 @@
 //! CLI command definitions for LogConvert
 
-use crate::core::{self as core};
 use clap::{Parser, Subcommand, ValueEnum};
 use indicatif::{ProgressBar, ProgressStyle};
+use logconvert_core as core;
 use std::path::PathBuf;
 use std::time::Duration;
 
+/// Parse bit depth from string
+fn parse_bit_depth(s: &str) -> Result<u8, String> {
+    match s {
+        "8" => Ok(8),
+        "10" => Ok(10),
+        "12" => Ok(12),
+        "16" => Ok(16),
+        _ => Err("bit depth must be 8, 10, 12, or 16".to_string()),
+    }
+}
+
 /// Log format variants for CLI
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+#[value(rename_all = "lowercase")]
 pub enum CliLogFormat {
     Rec709,
     LogC3,
@@ -46,6 +58,7 @@ impl From<CliLogFormat> for core::color::LogFormat {
 
 /// Video codec options
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+#[value(rename_all = "lowercase")]
 pub enum CliCodec {
     ProRes422,
     ProRes422HQ,
@@ -145,7 +158,7 @@ pub enum Commands {
         container: CliContainer,
 
         /// Bit depth (8, 10, 12, 16)
-        #[arg(long, default_value = "10", value_parser = clap::builder::PossibleValuesParser::new(["8", "10", "12", "16"]).map(|s| s.parse::<u8>().unwrap()))]
+        #[arg(long, default_value = "10", value_parser = parse_bit_depth)]
         bit_depth: u8,
 
         /// Overwrite output file if it exists
@@ -187,7 +200,7 @@ pub enum Commands {
         container: CliContainer,
 
         /// Bit depth (8, 10, 12, 16)
-        #[arg(long, default_value = "10", value_parser = clap::builder::PossibleValuesParser::new(["8", "10", "12", "16"]).map(|s| s.parse::<u8>().unwrap()))]
+        #[arg(long, default_value = "10", value_parser = parse_bit_depth)]
         bit_depth: u8,
     },
 
@@ -471,7 +484,7 @@ fn validate_grade_params(params: &core::grade::GradeParams) -> anyhow::Result<()
 
 /// Create ColorConfig for a target log format
 fn color_config_for_log_format(log_format: CliLogFormat) -> core::color::ColorConfig {
-    use crate::core::color::{ColorConfig, CurveParams, LogFormat};
+    use logconvert_core::color::{CurveParams, LogFormat};
     let log_fmt: LogFormat = log_format.into();
 
     // Get the matrix for the target log format
@@ -479,7 +492,7 @@ fn color_config_for_log_format(log_format: CliLogFormat) -> core::color::ColorCo
 
     // Use the curve parameters for this log format
     let curve = CurveParams {
-        log_format,
+        log_format: log_format.into(),
         coefficients: None,
     };
 
@@ -487,6 +500,7 @@ fn color_config_for_log_format(log_format: CliLogFormat) -> core::color::ColorCo
 }
 
 /// Convert a single video file
+#[allow(clippy::too_many_arguments)]
 async fn convert_command(
     input: PathBuf,
     to_log: CliLogFormat,
@@ -516,7 +530,7 @@ async fn convert_command(
     };
 
     let pipeline = core::pipeline::ConversionPipeline {
-        input: core::pipeline::VideoInput::File(input),
+        input: core::pipeline::VideoInput::File(input.clone()),
         target_log: to_log.into(),
         input_log: from_log.map(|f| f.into()),
         color_config: color_config_for_log_format(to_log),
@@ -559,10 +573,11 @@ async fn convert_command(
 }
 
 /// Batch convert multiple files
+#[allow(clippy::too_many_arguments)]
 async fn batch_command(
     inputs: Vec<PathBuf>,
     to_log: CliLogFormat,
-    preset: String,
+    _preset: String,
     output_dir: Option<PathBuf>,
     codec: Option<CliCodec>,
     container: CliContainer,
@@ -580,13 +595,13 @@ async fn batch_command(
 
     pb.set_message("Batch converting...");
 
-    for (i, input) in inputs.iter().enumerate() {
+    for input in inputs.iter() {
         pb.inc(1);
         let stem = input
             .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("output");
-        let ext = if let Some(ref dir) = output_dir {
+        let ext = if output_dir.is_some() {
             "mov"
         } else {
             input.extension().and_then(|s| s.to_str()).unwrap_or("mov")
@@ -598,8 +613,9 @@ async fn batch_command(
             .unwrap_or_else(|| input.with_file_name(format!("{}_{}.{}", stem, "converted", ext)));
 
         let pipeline = core::pipeline::ConversionPipeline {
-            input: core::pipeline::VideoInput::File(input),
+            input: core::pipeline::VideoInput::File(input.to_path_buf()),
             target_log: to_log.into(),
+            input_log: None,
             color_config: color_config_for_log_format(to_log),
             luts: vec![],
             grade: core::grade::GradeParams::default(),
@@ -635,7 +651,7 @@ async fn batch_command(
 
 /// Probe video file metadata
 async fn probe_command(input: PathBuf, json: bool) -> anyhow::Result<()> {
-    let metadata = core::probe(&input)?;
+    let metadata = core::probe(&input).map_err(|e| anyhow::anyhow!("Failed to probe: {}", e))?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&metadata)?);
@@ -645,7 +661,10 @@ async fn probe_command(input: PathBuf, json: bool) -> anyhow::Result<()> {
         println!("  Bit depth: {}", metadata.bit_depth);
         println!("  Codec: {}", metadata.codec);
         println!("  Duration: {:.2}s", metadata.duration_seconds);
-        println!("  Frame rate: {}", metadata.frame_rate);
+        println!(
+            "  Frame rate: {}/{}",
+            metadata.frame_rate.0, metadata.frame_rate.1
+        );
         if let Some(log_format) = metadata.detected_log_format {
             println!("  Detected log format: {:?}", log_format);
         }
@@ -703,7 +722,7 @@ async fn lut_bake_command(
     // Create LutLayer objects with intensity
     let layers: Vec<core::lut::LutLayer> = luts
         .into_iter()
-        .zip(intensities.into_iter())
+        .zip(intensities)
         .map(|(lut, intensity)| core::lut::LutLayer {
             lut,
             intensity,

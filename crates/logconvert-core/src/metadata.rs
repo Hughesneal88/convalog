@@ -1,6 +1,5 @@
 //! Video metadata types
 
-use ffmpeg_next::Rational;
 use serde::{Deserialize, Serialize};
 
 /// Color primaries as defined by FFmpeg (AVColorPrimaries)
@@ -334,6 +333,6 @@ pub struct VideoMetadata {
     pub confidence: f32,
     /// Duration in seconds
     pub duration_seconds: f64,
-    /// Frame rate as rational
-    pub frame_rate: Rational,
+    /// Frame rate as (numerator, denominator)
+    pub frame_rate: (i32, i32),
 }

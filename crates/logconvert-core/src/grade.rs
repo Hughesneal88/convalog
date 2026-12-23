@@ -1,6 +1,5 @@
 //! Grading parameters and color math operations
 
-use crate::error::{LogConvertError, Result};
 use serde::{Deserialize, Serialize};
 
 /// Primary grading parameters (Lift, Gamma, Gain, Offset, Contrast, Pivot, Saturation, Temperature, Tint)
@@ -273,6 +272,7 @@ impl GradeParams {
     }
 }
 
+#[allow(clippy::derivable_impls)]
 impl Default for GradeParams {
     fn default() -> Self {
         Self {
@@ -303,14 +303,14 @@ pub fn apply_primary(rgb: &[f32; 3], primary: &PrimaryGrade) -> [f32; 3] {
     b = b.powf(primary.gamma[2]);
 
     // 3. Gain - affects highlights
-    r = r * primary.gain[0];
-    g = g * primary.gain[1];
-    b = b * primary.gain[2];
+    r *= primary.gain[0];
+    g *= primary.gain[1];
+    b *= primary.gain[2];
 
     // 4. Offset - constant addition
-    r = r + primary.offset[0];
-    g = g + primary.offset[1];
-    b = b + primary.offset[2];
+    r += primary.offset[0];
+    g += primary.offset[1];
+    b += primary.offset[2];
 
     // 5. Contrast/Pivot - expand/contract around pivot point (luma-based)
     if primary.contrast != 1.0 {
@@ -354,6 +354,7 @@ pub fn apply_primary(rgb: &[f32; 3], primary: &PrimaryGrade) -> [f32; 3] {
 }
 
 /// Apply contrast around a pivot point
+#[allow(dead_code)]
 fn apply_contrast(value: f32, contrast: f32, pivot: f32) -> f32 {
     // Contrast formula: (value - pivot) * contrast + pivot
     (value - pivot) * contrast + pivot
@@ -449,7 +450,7 @@ pub fn evaluate_curve(curve: &[[f32; 2]], x: f32) -> f32 {
 
     // Catmull-Rom basis matrix
     // For boundaries, use a modified version that doesn't duplicate points
-    let y = if segment == 0 {
+    if segment == 0 {
         // First segment: use p0 = p1 for tangent, but adjust formula
         // This gives a more natural start without the "flat" artifact
         let p0_adj = [p1[0] - (p2[0] - p1[0]), p1[1]]; // Mirror p2 across p1
@@ -471,8 +472,6 @@ pub fn evaluate_curve(curve: &[[f32; 2]], x: f32) -> f32 {
             + (2.0 * p0[1] - 5.0 * p1[1] + 4.0 * p2[1] - p3[1]) * t * t
             + (-p0[1] + 3.0 * p1[1] - 3.0 * p2[1] + p3[1]) * t * t * t)
     }
-
-    y
 }
 
 /// Convert RGB to HSL
@@ -514,6 +513,7 @@ fn rgb_to_hsl(rgb: [f32; 3]) -> [f32; 3] {
 }
 
 /// Convert HSL to RGB
+#[allow(dead_code)]
 fn hsl_to_rgb(hsl: [f32; 3]) -> [f32; 3] {
     let h = hsl[0];
     let s = hsl[1];
@@ -646,8 +646,8 @@ mod tests {
         let primary = PrimaryGrade::default().with_lift([0.1, 0.0, -0.05]);
         let input = [0.5, 0.5, 0.5];
         let output = apply_primary(&input, &primary);
-        // Lift affects shadows: 0.5 * (1 - 0.5) + 0.1 ≈ 0.35
-        assert!((output[0] - 0.35).abs() < 0.02);
+        // Lift affects shadows: 0.5 + 0.1 * (1 - 0.5) = 0.55
+        assert!((output[0] - 0.55).abs() < 0.02);
     }
 
     #[test]

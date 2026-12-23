@@ -4,58 +4,43 @@ use crate::error::{LogConvertError, Result};
 use crate::metadata::{
     ColorPrimaries, LogFormat, MatrixCoefficients, TransferCharacteristic, VideoMetadata,
 };
-use ffmpeg_next::format::context::Input;
-use ffmpeg_next::format::context::Input as InputContext;
-use ffmpeg_next::ffi;
 use ffmpeg_next::media::Type;
 use ffmpeg_next::DictionaryRef;
 use std::path::Path;
 
 /// Probe a video file and extract metadata
 pub fn probe(path: &Path) -> Result<VideoMetadata> {
-    // Open the input file - use Input::wrap with a context
-    let path_cstr = std::ffi::CString::new(path.to_str().unwrap_or("")).map_err(|_| LogConvertError::InvalidPath)?;
-    let mut ptr: *mut ffmpeg_next::ffi::AVFormatContext = std::ptr::null_mut();
-    unsafe {
-        let ret = ffmpeg_next::ffi::avformat_open_input(&mut ptr, path_cstr.as_ptr(), std::ptr::null(), std::ptr::null_mut());
-        if ret < 0 {
-            return Err(LogConvertError::Ffmpeg);
-        }
-    }
-    let ictx = InputContext::wrap(ptr);
+    let ictx = ffmpeg_next::format::input(path).map_err(LogConvertError::Ffmpeg)?;
 
-    // Find stream info (this populates codec parameters, etc.)
-    ictx.find_stream_info(None)
-        .map_err(LogConvertError::Ffmpeg)?;
-
-    // Find the first video stream
     let video_stream = ictx
         .streams()
         .best(Type::Video)
         .ok_or(LogConvertError::NoVideoStream)?;
 
     let params = video_stream.parameters();
-    let codec = params.codec();
-    let codec_name = codec.name().to_string();
+    let decoder = ffmpeg_next::codec::Context::from_parameters(params)
+        .map_err(LogConvertError::Ffmpeg)?
+        .decoder()
+        .video()
+        .map_err(|e| LogConvertError::ProbeFailed(format!("Failed to open decoder: {}", e)))?;
 
-    // Get video dimensions
-    let width = params.width();
-    let height = params.height();
+    let codec_name = decoder
+        .codec()
+        .map(|c| c.name().to_string())
+        .unwrap_or_default();
 
-    // Get bit depth from the codec parameters
-    let bit_depth = get_bit_depth(&params);
+    let width = decoder.width();
+    let height = decoder.height();
+    let bit_depth = get_bit_depth(decoder.format());
 
-    // Get color metadata from the stream
     let (color_primaries, transfer_characteristic, matrix_coefficients) =
         get_color_metadata(&video_stream);
 
-    // Get duration
     let duration_seconds = get_duration(&video_stream);
 
-    // Get frame rate
-    let frame_rate = video_stream.avg_frame_rate();
+    let fr = video_stream.avg_frame_rate();
+    let frame_rate = (fr.0, fr.1);
 
-    // Detect log format using heuristics
     let (detected_log_format, confidence) = detect_log_format(
         &transfer_characteristic,
         &color_primaries,
@@ -80,9 +65,7 @@ pub fn probe(path: &Path) -> Result<VideoMetadata> {
 }
 
 /// Get bit depth from codec parameters
-fn get_bit_depth(params: &ffmpeg_next::codec::Parameters) -> u8 {
-    // Try to get bit depth from the format
-    let format = params.format();
+pub(crate) fn get_bit_depth(format: ffmpeg_next::format::Pixel) -> u8 {
     match format {
         ffmpeg_next::format::Pixel::YUV420P10LE
         | ffmpeg_next::format::Pixel::YUV422P10LE
@@ -128,7 +111,7 @@ fn get_color_metadata(
     Option<TransferCharacteristic>,
     Option<MatrixCoefficients>,
 ) {
-    let params = stream.parameters();
+    let _params = stream.parameters();
 
     // Note: ffmpeg-next Parameters API may have different method names
     // Try to get color metadata from stream side data or codec parameters
@@ -145,6 +128,7 @@ fn get_color_metadata(
 }
 
 /// Filter out Unknown color primaries
+#[allow(dead_code)]
 fn filter_unknown_cp(cp: ColorPrimaries) -> Option<ColorPrimaries> {
     if cp == ColorPrimaries::Unknown {
         None
@@ -154,6 +138,7 @@ fn filter_unknown_cp(cp: ColorPrimaries) -> Option<ColorPrimaries> {
 }
 
 /// Filter out Unknown transfer characteristic
+#[allow(dead_code)]
 fn filter_unknown_tc(tc: TransferCharacteristic) -> Option<TransferCharacteristic> {
     if tc == TransferCharacteristic::Unknown {
         None
@@ -163,6 +148,7 @@ fn filter_unknown_tc(tc: TransferCharacteristic) -> Option<TransferCharacteristi
 }
 
 /// Filter out Unknown matrix coefficients
+#[allow(dead_code)]
 fn filter_unknown_mc(mc: MatrixCoefficients) -> Option<MatrixCoefficients> {
     if mc == MatrixCoefficients::Unknown {
         None
@@ -228,8 +214,7 @@ fn detect_log_format(
     let codec_lower = codec_name.to_lowercase();
     if codec_lower.contains("prores") {
         // ProRes is a container codec used for many formats - only use as hint to check vendor metadata
-        if let Some((log_format, confidence)) = check_vendor_metadata_with_confidence(stream)
-        {
+        if let Some((log_format, confidence)) = check_vendor_metadata_with_confidence(stream) {
             return (Some(log_format), confidence * 0.8);
         }
         return (Some(LogFormat::Unknown), 0.3);
@@ -274,9 +259,7 @@ fn detect_from_metadata(
 }
 
 /// Check vendor-specific metadata in stream and container with confidence
-fn check_vendor_metadata_with_confidence(
-    stream: &ffmpeg_next::Stream,
-) -> Option<(LogFormat, f32)> {
+fn check_vendor_metadata_with_confidence(stream: &ffmpeg_next::Stream) -> Option<(LogFormat, f32)> {
     // Check stream metadata dictionary
     let stream_metadata = stream.metadata();
 
@@ -320,27 +303,28 @@ fn check_vendor_metadata_with_confidence(
         return Some((LogFormat::BmdFilm, confidence));
     }
 
-
     None
 }
 
-
 /// Check for ARRI metadata
 fn check_arri_metadata(metadata: &DictionaryRef) -> Option<f32> {
-    // ARRI uses specific tags like "arri", "logc", etc.
+    let mut found_token = false;
+    let mut confirmed = false;
     for (key, value) in metadata.iter() {
         let key_lower = key.to_lowercase();
         let value_lower = value.to_lowercase();
-        if key_lower.contains("arri") || key_lower.contains("logc") {
-            // Check if value also confirms
-            if value_lower.contains("arri")
-                || value_lower.contains("logc")
-                || value_lower.contains("log-c")
-            {
-                return Some(0.95);
-            }
-            return Some(0.85);
+        if key_lower.contains("arri") || key_lower.contains("logc") || key_lower.contains("log-c") {
+            found_token = true;
         }
+        if value_lower.contains("arri")
+            || value_lower.contains("logc")
+            || value_lower.contains("log-c")
+        {
+            confirmed = true;
+        }
+    }
+    if found_token || confirmed {
+        return Some(if confirmed { 0.95 } else { 0.85 });
     }
     None
 }
@@ -348,27 +332,15 @@ fn check_arri_metadata(metadata: &DictionaryRef) -> Option<f32> {
 /// Check for Sony metadata
 fn check_sony_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)> {
     for (key, value) in metadata.iter() {
-        let key_lower = key.to_lowercase();
-        let value_lower = value.to_lowercase();
-
-        // Check common camera metadata keys
-        let is_camera_key = key_lower.contains("sony")
-            || key_lower.contains("slog")
-            || key_lower.contains("camera_model")
-            || key_lower.contains("model_name")
-            || key_lower.contains("make")
-            || key_lower.contains("model");
-
-        if is_camera_key {
-            if value_lower.contains("slog3") || value_lower.contains("s-log3") {
-                return Some((LogFormat::SLog3, 0.95));
-            }
-            if value_lower.contains("slog2") || value_lower.contains("s-log2") {
-                return Some((LogFormat::SLog2, 0.95));
-            }
-            if value_lower.contains("slog") || value_lower.contains("s-log") {
-                return Some((LogFormat::SLog, 0.9));
-            }
+        let text = format!("{} {}", key.to_lowercase(), value.to_lowercase());
+        if text.contains("slog3") || text.contains("s-log3") {
+            return Some((LogFormat::SLog3, 0.95));
+        }
+        if text.contains("slog2") || text.contains("s-log2") {
+            return Some((LogFormat::SLog2, 0.95));
+        }
+        if text.contains("slog") || text.contains("s-log") {
+            return Some((LogFormat::SLog, 0.9));
         }
     }
     None
@@ -377,26 +349,15 @@ fn check_sony_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)> {
 /// Check for Canon metadata
 fn check_canon_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)> {
     for (key, value) in metadata.iter() {
-        let key_lower = key.to_lowercase();
-        let value_lower = value.to_lowercase();
-
-        let is_camera_key = key_lower.contains("canon")
-            || key_lower.contains("clog")
-            || key_lower.contains("camera_model")
-            || key_lower.contains("model_name")
-            || key_lower.contains("make")
-            || key_lower.contains("model");
-
-        if is_camera_key {
-            if value_lower.contains("clog3") || value_lower.contains("c-log3") {
-                return Some((LogFormat::CLog3, 0.95));
-            }
-            if value_lower.contains("clog2") || value_lower.contains("c-log2") {
-                return Some((LogFormat::CLog2, 0.95));
-            }
-            if value_lower.contains("clog") || value_lower.contains("c-log") {
-                return Some((LogFormat::CanonLog, 0.9));
-            }
+        let text = format!("{} {}", key.to_lowercase(), value.to_lowercase());
+        if text.contains("clog3") || text.contains("c-log3") {
+            return Some((LogFormat::CLog3, 0.95));
+        }
+        if text.contains("clog2") || text.contains("c-log2") {
+            return Some((LogFormat::CLog2, 0.95));
+        }
+        if text.contains("clog") || text.contains("c-log") {
+            return Some((LogFormat::CanonLog, 0.9));
         }
     }
     None
@@ -405,21 +366,9 @@ fn check_canon_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)> {
 /// Check for Panasonic metadata
 fn check_panasonic_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)> {
     for (key, value) in metadata.iter() {
-        let key_lower = key.to_lowercase();
-        let value_lower = value.to_lowercase();
-
-        let is_camera_key = key_lower.contains("panasonic")
-            || key_lower.contains("vlog")
-            || key_lower.contains("v-log")
-            || key_lower.contains("camera_model")
-            || key_lower.contains("model_name")
-            || key_lower.contains("make")
-            || key_lower.contains("model");
-
-        if is_camera_key {
-            if value_lower.contains("vlog") || value_lower.contains("v-log") {
-                return Some((LogFormat::VLog, 0.95));
-            }
+        let text = format!("{} {}", key.to_lowercase(), value.to_lowercase());
+        if text.contains("vlog") || text.contains("v-log") {
+            return Some((LogFormat::VLog, 0.95));
         }
     }
     None
@@ -428,24 +377,12 @@ fn check_panasonic_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)
 /// Check for RED metadata
 fn check_red_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)> {
     for (key, value) in metadata.iter() {
-        let key_lower = key.to_lowercase();
-        let value_lower = value.to_lowercase();
-
-        let is_camera_key = key_lower.contains("red")
-            || key_lower.contains("log3g10")
-            || key_lower.contains("logfilm")
-            || key_lower.contains("camera_model")
-            || key_lower.contains("model_name")
-            || key_lower.contains("make")
-            || key_lower.contains("model");
-
-        if is_camera_key {
-            if value_lower.contains("log3g10") {
-                return Some((LogFormat::RedLog3G10, 0.95));
-            }
-            if value_lower.contains("logfilm") {
-                return Some((LogFormat::RedLogFilm, 0.95));
-            }
+        let text = format!("{} {}", key.to_lowercase(), value.to_lowercase());
+        if text.contains("log3g10") {
+            return Some((LogFormat::RedLog3G10, 0.95));
+        }
+        if text.contains("logfilm") {
+            return Some((LogFormat::RedLogFilm, 0.95));
         }
     }
     None
@@ -454,14 +391,8 @@ fn check_red_metadata(metadata: &DictionaryRef) -> Option<(LogFormat, f32)> {
 /// Check for Nikon metadata
 fn check_nikon_metadata(metadata: &DictionaryRef) -> Option<f32> {
     for (key, value) in metadata.iter() {
-        let key_lower = key.to_lowercase();
-        let value_lower = value.to_lowercase();
-        let is_camera_key = key_lower.contains("nikon")
-            || key_lower.contains("camera_model")
-            || key_lower.contains("model_name")
-            || key_lower.contains("make")
-            || key_lower.contains("model");
-        if is_camera_key && (value_lower.contains("n-log") || value_lower.contains("nlog")) {
+        let text = format!("{} {}", key.to_lowercase(), value.to_lowercase());
+        if text.contains("n-log") || text.contains("nlog") {
             return Some(0.95);
         }
     }
@@ -471,15 +402,8 @@ fn check_nikon_metadata(metadata: &DictionaryRef) -> Option<f32> {
 /// Check for Fuji metadata
 fn check_fuji_metadata(metadata: &DictionaryRef) -> Option<f32> {
     for (key, value) in metadata.iter() {
-        let key_lower = key.to_lowercase();
-        let value_lower = value.to_lowercase();
-        let is_camera_key = key_lower.contains("fuji")
-            || key_lower.contains("fujifilm")
-            || key_lower.contains("camera_model")
-            || key_lower.contains("model_name")
-            || key_lower.contains("make")
-            || key_lower.contains("model");
-        if is_camera_key && (value_lower.contains("f-log") || value_lower.contains("flog")) {
+        let text = format!("{} {}", key.to_lowercase(), value.to_lowercase());
+        if text.contains("f-log") || text.contains("flog") {
             return Some(0.95);
         }
     }
@@ -489,15 +413,8 @@ fn check_fuji_metadata(metadata: &DictionaryRef) -> Option<f32> {
 /// Check for Blackmagic Design metadata
 fn check_bmd_metadata(metadata: &DictionaryRef) -> Option<f32> {
     for (key, value) in metadata.iter() {
-        let key_lower = key.to_lowercase();
-        let value_lower = value.to_lowercase();
-        let is_camera_key = key_lower.contains("blackmagic")
-            || key_lower.contains("bmd")
-            || key_lower.contains("camera_model")
-            || key_lower.contains("model_name")
-            || key_lower.contains("make")
-            || key_lower.contains("model");
-        if is_camera_key && (value_lower.contains("bmd film") || value_lower.contains("bmdfilm")) {
+        let text = format!("{} {}", key.to_lowercase(), value.to_lowercase());
+        if text.contains("bmd film") || text.contains("bmdfilm") {
             return Some(0.95);
         }
     }
@@ -509,7 +426,7 @@ mod tests {
     use super::*;
     use ffmpeg_next::Dictionary;
 
-    fn create_test_dict(entries: &[(&str, &str)]) -> Dictionary {
+    fn create_test_dict(entries: &[(&str, &str)]) -> Dictionary<'static> {
         let mut dict = Dictionary::new();
         for (k, v) in entries {
             dict.set(k, v);
@@ -571,7 +488,10 @@ mod tests {
 
         // Positive case - generic C-Log
         let dict = create_test_dict(&[("camera_model", "Canon"), ("gamma", "C-Log")]);
-        assert_eq!(check_canon_metadata(&dict), Some((LogFormat::CanonLog, 0.9)));
+        assert_eq!(
+            check_canon_metadata(&dict),
+            Some((LogFormat::CanonLog, 0.9))
+        );
 
         // Negative case
         let dict = create_test_dict(&[("camera_model", "Sony FX3")]);

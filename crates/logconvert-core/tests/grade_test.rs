@@ -1,14 +1,14 @@
 //! Tests for grading parameters and color math
 
-use logconvert_core::grade::{apply_grade, apply_primary, GradeParams, PrimaryGrade};
+use logconvert_core::grade::{apply_grade, apply_primary, GradeParams};
 
 #[test]
 fn test_primary_grade_lgg() {
     let grade = GradeParams::default().with_lift([0.1, 0.0, -0.05]);
     let input = [0.5, 0.5, 0.5];
     let output = apply_primary(&input, &grade.primary);
-    // Lift affects shadows: 0.5 * (1 - 0.5) + 0.1 ≈ 0.35
-    assert!((output[0] - 0.35).abs() < 0.02);
+    // Lift affects shadows: 0.5 + 0.1 * (1 - 0.5) = 0.55
+    assert!((output[0] - 0.55).abs() < 0.02);
 }
 
 #[test]
@@ -174,6 +174,6 @@ fn test_full_grade_application() {
 
     // Values should be in valid range
     for v in output {
-        assert!(v >= 0.0 && v <= 1.0);
+        assert!((0.0..=1.0).contains(&v));
     }
 }
