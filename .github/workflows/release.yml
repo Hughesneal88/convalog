@@ -83,7 +83,7 @@ jobs:
           choco install pkgconfiglite -y --no-progress
 
           # Download and extract Gyan ffmpeg shared build (pre-built, avoids vcpkg MSVC build failure)
-          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-8.1-full_build-shared.zip"
+          $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/8.1/ffmpeg-8.1-full_build-shared.zip"
           $ffmpegArchive = "C:\ffmpeg-8.1-full_build-shared.zip"
           $ffmpegDir = "C:\ffmpeg-8.1-full_build-shared"
 
