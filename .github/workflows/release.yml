@@ -92,6 +92,7 @@ jobs:
 
           Write-Host "Extracting ffmpeg..."
           7z x $ffmpegArchive -o$ffmpegDir | Out-Null
+          $ffmpegDir = Join-Path $ffmpegDir "ffmpeg-8.1-full_build-shared"
 
           # Create pkg-config files for ffmpeg libraries (no here-string to avoid YAML conflict)
           $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
