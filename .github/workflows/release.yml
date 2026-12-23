@@ -27,7 +27,7 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: macos-13
+          - os: macos-latest
             target: x86_64-apple-darwin
           - os: macos-latest
             target: aarch64-apple-darwin
@@ -66,8 +66,15 @@ jobs:
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install ffmpeg@8 cmake pkg-config openssl
-          echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg@8)/lib/pkgconfig" >> "$GITHUB_ENV"
+          if [[ "${{ matrix.target }}" == "x86_64-apple-darwin" ]]; then
+            # Cross-build x86_64 on the ARM runner using Rosetta-installed FFmpeg
+            arch -x86_64 brew install ffmpeg@8 cmake pkg-config openssl
+            echo "PKG_CONFIG_PATH=/usr/local/opt/ffmpeg@8/lib/pkgconfig" >> "$GITHUB_ENV"
+            echo "PKG_CONFIG_ALLOW_CROSS=1" >> "$GITHUB_ENV"
+          else
+            brew install ffmpeg@8 cmake pkg-config openssl
+            echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg@8)/lib/pkgconfig" >> "$GITHUB_ENV"
+          fi
 
       - name: Install dependencies (Windows)
         if: runner.os == 'Windows'
