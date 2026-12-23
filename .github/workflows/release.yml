@@ -88,11 +88,15 @@ jobs:
           $ffmpegDir = "C:\ffmpeg-8.1-full_build-shared"
 
           Write-Host "Downloading Gyan ffmpeg shared build..."
-          Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegArchive -ProgressAction SilentlyContinue
+          Invoke-WebRequest -Uri $ffmpegUrl -OutFile $ffmpegArchive -ProgressAction SilentlyContinue -ErrorAction Stop
+          if (-not (Test-Path $ffmpegArchive) -or (Get-Item $ffmpegArchive).Length -lt 1MB) { throw "FFmpeg download failed" }
 
           Write-Host "Extracting ffmpeg..."
           7z x $ffmpegArchive -o$ffmpegDir | Out-Null
-          $ffmpegDir = Join-Path $ffmpegDir "ffmpeg-8.1-full_build-shared"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract FFmpeg" }
+          $avutilHeader = Get-ChildItem -Path $ffmpegDir -Recurse -Filter avutil.h | Select-Object -First 1
+          if (-not $avutilHeader) { throw "Could not find avutil.h after extracting FFmpeg" }
+          $ffmpegDir = $avutilHeader.Directory.Parent.Parent.FullName
 
           # Create pkg-config files for ffmpeg libraries (no here-string to avoid YAML conflict)
           $pkgConfigDir = "$ffmpegDir\lib\pkgconfig"
