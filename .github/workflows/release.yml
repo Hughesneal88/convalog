@@ -15,6 +15,10 @@ permissions:
   contents: write
   packages: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build
@@ -27,7 +31,7 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: macos-13
+          - os: macos-15-intel
             target: x86_64-apple-darwin
           - os: macos-latest
             target: aarch64-apple-darwin
@@ -55,13 +59,7 @@ jobs:
             libavutil-dev \
             libswscale-dev \
             libavfilter-dev \
-            libavdevice-dev \
-            libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            libxdo-dev \
-            libgtk-3-dev \
-            patchelf
+            libavdevice-dev
 
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
@@ -74,14 +72,13 @@ jobs:
         shell: pwsh
         run: |
           # Install LLVM for libclang.dll (needed by bindgen for ffmpeg-sys-next)
-          # Use Chocolatey to install LLVM
           choco install llvm --version 21.1.8 -y --no-progress
           $llvmBin = "C:\Program Files\LLVM\bin"
           echo "LIBCLANG_PATH=$llvmBin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           echo "$llvmBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           $env:LIBCLANG_PATH = $llvmBin
 
-          # Install pkg-config (correct Chocolatey package name)
+          # Install pkg-config
           choco install pkgconfiglite -y --no-progress
 
           # Download and extract Gyan ffmpeg shared build (pre-built, avoids vcpkg MSVC build failure)
@@ -129,9 +126,8 @@ jobs:
           $env:PKG_CONFIG_PATH = $pkgConfigDir
           echo "PKG_CONFIG_PATH=$pkgConfigDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-          # Make the FFmpeg DLLs available at run time
-          $env:PATH = "$ffmpegDir\bin;$env:PATH"
-          echo "$ffmpegDir\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          # Remember the FFmpeg bin directory (needed to package the runtime DLLs)
+          echo "FFMPEG_BIN=$ffmpegDir\bin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
           Write-Host "FFmpeg setup complete. PKG_CONFIG_PATH=$pkgConfigDir"
           Write-Host "LIBCLANG_PATH=$llvmBin"
@@ -148,14 +144,7 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Install Tauri CLI
-        run:         cargo install tauri-cli --version "^2" --locked --force
-
-      - name: Install frontend dependencies
-        working-directory: ./crates/logconvert-desktop/app
-        run: npm install
+          key: ${{ runner.os }}-release-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build CLI
         working-directory: ./crates/logconvert-cli
@@ -171,48 +160,19 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "target/${{ matrix.target }}/release/logconvert.exe" -DestinationPath "dist/logconvert-${{ matrix.target }}.zip"
+          New-Item -ItemType Directory -Force -Path dist\pkg | Out-Null
+          Copy-Item -Path "target/${{ matrix.target }}/release/logconvert.exe" -Destination dist\pkg\
+          # Bundle the FFmpeg runtime DLLs so the CLI starts on a machine without FFmpeg
+          Copy-Item -Path "$env:FFMPEG_BIN\av*.dll" -Destination dist\pkg\
+          Copy-Item -Path "$env:FFMPEG_BIN\sw*.dll" -Destination dist\pkg\
+          Compress-Archive -Path "dist\pkg\*" -DestinationPath "dist/logconvert-${{ matrix.target }}.zip" -Force
 
       - name: Upload CLI package
         uses: actions/upload-artifact@v4
         with:
           name: logconvert-${{ matrix.target }}
-          path: dist/logconvert-*
-
-      - name: Generate app icons
-        continue-on-error: true
-        working-directory: ./crates/logconvert-desktop
-        run: cargo tauri icon app-icon.png
-
-      - name: Build Desktop
-        continue-on-error: true
-        working-directory: ./crates/logconvert-desktop
-        run: cargo tauri build --config tauri.conf.json --target ${{ matrix.target }}
-
-      - name: Upload Desktop App (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: logconvert-desktop-${{ matrix.target }}
-          path: crates/logconvert-desktop/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
-          if-no-files-found: warn
-
-      - name: Upload Desktop App (Windows)
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: logconvert-desktop-${{ matrix.target }}
-          path: crates/logconvert-desktop/target/${{ matrix.target }}/release/bundle/msi/*.msi
-          if-no-files-found: warn
-
-      - name: Upload Desktop App (Linux)
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: logconvert-desktop-${{ matrix.target }}
-          path: crates/logconvert-desktop/target/${{ matrix.target }}/release/bundle/deb/*.deb
-          if-no-files-found: warn
+          path: dist/logconvert-${{ matrix.target }}.*
+          if-no-files-found: error
 
   release:
     name: Create Release
@@ -230,7 +190,7 @@ jobs:
           merge-multiple: true
 
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -239,26 +199,29 @@ jobs:
           body: |
             ## LogConvert ${{ github.ref_name }}
 
-            ### Changes
-            See [CHANGELOG.md](https://github.com/logconvert/logconvert/blob/main/CHANGELOG.md) for details.
+            Command-line builds of LogConvert.
 
             ### Downloads
-            See assets below for platform-specific binaries.
+            - `logconvert-x86_64-unknown-linux-gnu.tar.gz` - Linux (x86_64)
+            - `logconvert-x86_64-pc-windows-msvc.zip` - Windows (x86_64), includes the FFmpeg DLLs
+            - `logconvert-aarch64-apple-darwin.tar.gz` - macOS (Apple Silicon)
+            - `logconvert-x86_64-apple-darwin.tar.gz` - macOS (Intel)
 
-            ### Installation
+            The Linux and macOS builds need FFmpeg 8 installed.
+
+            ### Install
             ```bash
-            # Linux
-            tar -xzf logconvert-x86_64-unknown-linux-gnu.tar.gz
+            # Linux / macOS
+            tar -xzf logconvert-<target>.tar.gz
             sudo mv logconvert /usr/local/bin/
-
-            # macOS
-            open logconvert-*.dmg
-
-            # Windows
-            .\logconvert-*.msi
             ```
 
+            ```powershell
+            # Windows (PowerShell)
+            Expand-Archive .\logconvert-x86_64-pc-windows-msvc.zip -DestinationPath .
+            ```
           files: artifacts/*
+          fail_on_unmatched_files: true
 
   homebrew:
     name: Update Homebrew Formula
@@ -266,29 +229,8 @@ jobs:
     runs-on: ubuntu-latest
     if: false  # external tap is not configured yet
     steps:
-      - name: Checkout homebrew-core
-        uses: actions/checkout@v4
-        with:
-          repository: Homebrew/homebrew-core
-          token: ${{ secrets.HOMEBREW_CORE_TOKEN }}
-          path: homebrew-core
-
-      - name: Update formula
-        run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          sed -i "s/version \"[^\"]*\"/version \"$VERSION\"/" homebrew-core/Formula/logconvert.rb
-          sed -i "s|url \"[^\"]*\"|url \"https://github.com/logconvert/logconvert/releases/download/v$VERSION/logconvert-x86_64-unknown-linux-gnu.tar.gz\"|" homebrew-core/Formula/logconvert.rb
-          # Update sha256
-          SHA256=$(sha256sum logconvert-x86_64-unknown-linux-gnu.tar.gz | cut -d' ' -f1)
-          sed -i "s/sha256 \"[^\"]*\"/sha256 \"$SHA256\"/" homebrew-core/Formula/logconvert.rb
-
-      - name: Commit and PR
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Formula/logconvert.rb
-          git commit -m "logconvert $VERSION"
-          git push
+      - name: Disabled
+        run: echo "Homebrew tap is not configured yet."
 
   scoop:
     name: Update Scoop Manifest
@@ -296,25 +238,5 @@ jobs:
     runs-on: ubuntu-latest
     if: false  # external bucket is not configured yet
     steps:
-      - name: Checkout scoop bucket
-        uses: actions/checkout@v4
-        with:
-          repository: ScoopInstaller/Extras
-          token: ${{ secrets.SCOOP_EXTRAS_TOKEN }}
-          path: scoop-extras
-
-      - name: Update manifest
-        run: |
-          VERSION=${GITHUB_REF_NAME#v}
-          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" bucket/logconvert.json
-          sed -i "s|\"url\": \"[^\"]*\"|\"url\": \"https://github.com/logconvert/logconvert/releases/download/v$VERSION/logconvert-x86_64-pc-windows-msvc.zip\"|" bucket/logconvert.json
-          SHA256=$(sha256sum logconvert-x86_64-pc-windows-msvc.zip | cut -d' ' -f1)
-          sed -i "s/\"hash\": \"[^\"]*\"/\"hash\": \"$SHA256\"/" bucket/logconvert.json
-
-      - name: Commit and PR
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add bucket/logconvert.json
-          git commit -m "logconvert $VERSION"
-          git push
+      - name: Disabled
+        run: echo "Scoop bucket is not configured yet."
