@@ -4,32 +4,55 @@ Professional video log conversion and color grading tool with a shared Rust core
 
 ## Features
 
-- **Log Format Support**: ARRI LogC, Sony S-Log2/3, Panasonic V-Log, Canon Log, RED Log3G10, Apple ProRes Log, and more
-- **Color Science**: ACES 1.3, OCIO 2.x, custom LUTs, 3D LUT tetrahedral interpolation
-- **Grading Tools**: Primary wheels (LGG), curves, qualifiers, creative effects
-- **GPU Acceleration**: wgpu compute shaders for real-time preview
-- **Batch Processing**: Export queue with presets (ProRes, H.264, HEVC, DNxHR)
-- **Cross-platform**: Windows, macOS, Linux
+- **Log Format Support:** ARRI LogC, Sony S-Log2/3, Panasonic V-Log, Canon Log, RED Log3G10, Apple ProRes Log, and more
+- **Color Science:** ACES 1.3, OCIO 2.x, custom LUTs, 3D LUT tetrahedral interpolation
+- **Grading Tools:** Primary wheels (LGG), curves, qualifiers, creative effects
+- **GPU Acceleration:** wgpu compute shaders for real-time preview
+- **Batch Processing:** Export queue with presets (ProRes, H.264, HEVC, DNxHR)
+- **Cross-platform:** Windows, macOS, Linux
 
 ## Installation
 
-### Homebrew (macOS)
-```bash
-brew install logconvert
-```
-
-### Scoop (Windows)
-```bash
-scoop install logconvert
-```
-
-### Cargo (All Platforms)
-```bash
-cargo install logconvert-cli
-```
-
 ### Download Binaries
-Download from [GitHub Releases](https://github.com/logconvert/logconvert/releases)
+
+Download pre-built binaries from [GitHub Releases](https://github.com/Hughesneal88/convalog/releases).
+
+Available builds:
+- `logconvert-x86_64-unknown-linux-gnu.tar.gz` — Linux (x86_64)
+- `logconvert-x86_64-pc-windows-msvc.zip` — Windows (x86_64), includes FFmpeg DLLs
+- `logconvert-aarch64-apple-darwin.tar.gz` — macOS (Apple Silicon)
+
+#### Install (Linux / macOS)
+```bash
+# Linux / macOS
+tar -xzf logconvert-<target>.tar.gz
+sudo mv logconvert /usr/local/bin/
+```
+
+#### Install (Windows PowerShell)
+```powershell
+# Windows (PowerShell)
+Expand-Archive .\logconvert-x86_64-pc-windows-msvc.zip -DestinationPath .
+```
+
+### Build from Source
+
+#### Prerequisites
+- Rust 1.78+
+- FFmpeg 7.x
+- OpenColorIO 2.x
+- wgpu 0.19+
+- Tauri v2 (for desktop app)
+
+#### Building
+```bash
+# Core library and CLI
+cargo build --release --workspace
+
+# Desktop app
+cd crates/logconvert-desktop
+cargo tauri build
+```
 
 ## Quick Start
 
@@ -90,10 +113,10 @@ LogConvert uses industry-standard color science:
 
 - **ACES 1.3** via OpenColorIO 2.x
 - **Tetrahedral 3D LUT interpolation** (no banding)
-- **Primary grading**: Lift/Gamma/Gain/Offset/Contrast/Pivot/Saturation/Temp/Tint
-- **Curves**: Master, RGB, Hue vs Hue/Sat, Luma vs Sat, Sat vs Sat
+- **Primary grading:** Lift/Gamma/Gain/Offset/Contrast/Pivot/Saturation/Temp/Tint
+- **Curves:** Master, RGB, Hue vs Hue/Sat, Luma vs Sat
 - **HSL Qualifiers** with softness
-- **Creative**: LUT blend, halation, grain, gate weave, vignette
+- **Creative:** LUT blend, halation, grain, gate weave, vignette
 
 ## Development
 
@@ -124,6 +147,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
 ## Community
 
-- [GitHub Discussions](https://github.com/logconvert/logconvert/discussions)
+- [GitHub Discussions](https://github.com/Hughesneal88/convalog/discussions)
 - [Discord](https://discord.gg/logconvert)
-- [Issue Tracker](https://github.com/logconvert/logconvert/issues)
+- [Issue Tracker](https://github.com/Hughesneal88/convalog/issues)
